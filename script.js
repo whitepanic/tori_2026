@@ -255,9 +255,9 @@ const init = () => {
         const axisAges = getAxisAges(baseAge, targetAge);
         const showPension = baseAge <= 60 && targetAge >= 60;
 
-        const events = incomes.map(({ name, to, amount, age }) => ({
+        const events = incomes.map(({ to, amount, age }) => ({
             x: baseAge + to / 12,
-            text: `${name} ${amount}万円 ${age}歳まで`,
+            text: `${age}歳まで${amount}万円収入`,
             color: FIRE_COLOR
         }));
         if (showPension) events.push({ x: 60, text: `年金${pensionAmt}万円開始`, color: PENSION_COLOR });
