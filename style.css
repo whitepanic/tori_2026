@@ -374,6 +374,28 @@ input[type="range"]::-webkit-slider-thumb {
     cursor: default;
 }
 
+.remove-btn {
+    color: var(--red);
+}
+
+/* ボタンごとの設定と共通設定の境目 */
+.common-divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 22px 0 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--red);
+}
+
+.common-divider::before,
+.common-divider::after {
+    content: "";
+    flex: 1;
+    border-top: 2px dashed var(--red);
+}
+
 .expense-row {
     display: flex;
     align-items: center;
@@ -432,7 +454,27 @@ input[type="range"]::-webkit-slider-thumb {
     width: 60px;
 }
 
-.fire.off .fire-inputs,
+#start .fire-range {
+    flex: 1;
+    text-align: right;
+}
+
+#start .field-value input {
+    width: 60px;
+}
+
+/* 計算に含めない項目 */
+.excluded {
+    border-radius: 8px;
+    background: var(--track);
+    box-shadow: 0 0 0 6px var(--track);
+}
+
+.excluded input:not(#regulars-on) {
+    opacity: 0.45;
+}
+
+.fire.off .field-value,
 .fire.off .fire-range,
 .fire.locked {
     opacity: 0.4;
@@ -534,7 +576,8 @@ input[type="range"]::-webkit-slider-thumb {
     }
 
     #settings-panel .panel-body {
-        padding: 16px 14px 16px 2px;
+        margin-left: -6px;
+        padding: 16px 14px 16px 8px;
     }
 
     .field-value input {

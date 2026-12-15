@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>資産運用シミュレーション v3</title>
     <!-- 端末に古いCSSが残らないよう、style.cssの変更時はvも更新する -->
-    <link rel="stylesheet" href="style.css?v=20261215">
+    <link rel="stylesheet" href="style.css?v=20261215-2">
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@8.10.1"></script>
 </head>
 
@@ -67,6 +67,13 @@
                     </div>
                     <input type="range" id="inflation-slider" aria-label="物価上昇率" min="0" max="3" step="0.1" value="2">
                 </div>
+                <fieldset class="field fire" id="start" aria-label="開始年">
+                    <div class="field-head">
+                        <label class="fire-toggle"><input type="checkbox" id="start-on">開始年</label>
+                        <span class="fire-range" id="start-range"></span>
+                        <label class="field-value"><input type="number" inputmode="numeric" id="start-age" aria-label="開始年齢" step="1" value="50">歳</label>
+                    </div>
+                </fieldset>
                 <fieldset class="field fire" id="fire1" aria-label="FIRE1">
                     <div class="field-head">
                         <label class="fire-toggle"><input type="checkbox" id="fire1-on">FIRE1</label>
@@ -87,13 +94,22 @@
                         <label class="field-value">月収入<input type="number" inputmode="decimal" id="fire2-income" min="1" max="100" step="1" value="20">万円</label>
                     </div>
                 </fieldset>
-                <div class="field" id="expenses">
+                <p class="common-divider"><span>(以下より共通設定)</span></p>
+                <div class="field">
                     <div class="field-head">
                         <span>特別支出</span>
                         <span class="expense-note">その年齢になる年の12月に支出</span>
-                        <button type="button" class="round-btn" id="expense-add" aria-label="特別支出を追加">＋</button>
+                        <button type="button" class="round-btn" id="expenses-add" aria-label="特別支出を追加">＋</button>
                     </div>
-                    <div id="expense-rows"></div>
+                    <div id="expenses-rows"></div>
+                </div>
+                <div class="field" id="regulars">
+                    <div class="field-head">
+                        <label class="fire-toggle"><input type="checkbox" id="regulars-on" checked>定期支出</label>
+                        <span class="expense-note" id="regulars-total"></span>
+                        <button type="button" class="round-btn" id="regulars-add" aria-label="定期支出を追加">＋</button>
+                    </div>
+                    <div id="regulars-rows"></div>
                 </div>
                 <div class="field">
                     <div class="field-head">
