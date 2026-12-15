@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>資産運用シミュレーション v3</title>
     <!-- 端末に古いCSSが残らないよう、style.cssの変更時はvも更新する -->
-    <link rel="stylesheet" href="style.css?v=20261215-2">
+    <link rel="stylesheet" href="style.css?v=20261215-5">
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@8.10.1"></script>
 </head>
 
@@ -46,10 +46,10 @@
                 <div class="field field-inline">
                     <label for="asset-input">資産</label>
                     <div class="field-value">
-                        <input type="text" inputmode="decimal" id="asset-input" maxlength="3" value="1.5">
+                        <input type="text" inputmode="decimal" id="asset-input" maxlength="4" value="1.5">
                         <span>億円</span>
                     </div>
-                    <input type="range" id="asset-slider" aria-label="資産" min="1" max="3" step="0.1" value="1.5">
+                    <input type="range" id="asset-slider" aria-label="資産" min="1" max="3" step="0.01" value="1.5">
                 </div>
                 <div class="field field-inline">
                     <label for="yield-input">年利</label>
@@ -57,7 +57,7 @@
                         <input type="text" inputmode="decimal" id="yield-input" maxlength="3" value="5">
                         <span>%</span>
                     </div>
-                    <input type="range" id="yield-slider" aria-label="年利" min="3" max="12" step="0.1" value="5">
+                    <input type="range" id="yield-slider" aria-label="年利" min="0" max="9" step="1" value="5">
                 </div>
                 <div class="field field-inline">
                     <label for="inflation-input">物価</label>
@@ -65,33 +65,53 @@
                         <input type="text" inputmode="decimal" id="inflation-input" maxlength="3" value="2">
                         <span>%</span>
                     </div>
-                    <input type="range" id="inflation-slider" aria-label="物価上昇率" min="0" max="3" step="0.1" value="2">
+                    <input type="range" id="inflation-slider" aria-label="物価上昇率" min="0" max="3" step="1" value="2">
                 </div>
-                <fieldset class="field fire" id="start" aria-label="開始年">
+                <fieldset class="field fire" id="start" aria-label="計算開始年">
                     <div class="field-head">
-                        <label class="fire-toggle"><input type="checkbox" id="start-on">開始年</label>
-                        <span class="fire-range" id="start-range"></span>
-                        <label class="field-value"><input type="number" inputmode="numeric" id="start-age" aria-label="開始年齢" step="1" value="50">歳</label>
+                        <label class="fire-toggle"><input type="checkbox" id="start-on">計算開始年</label>
+                        <label class="field-value">年齢<input type="text" inputmode="numeric" id="start-age" maxlength="2" value="50">歳</label>
                     </div>
+                    <span class="fire-range" id="start-range"></span>
                 </fieldset>
-                <fieldset class="field fire" id="fire1" aria-label="FIRE1">
+                <fieldset class="field fire" id="fire1" aria-label="🐷メイン">
                     <div class="field-head">
-                        <label class="fire-toggle"><input type="checkbox" id="fire1-on">FIRE1</label>
+                        <label class="fire-toggle"><input type="checkbox" id="fire1-on">🐷メイン</label>
                         <span class="fire-range" id="fire1-range"></span>
                     </div>
                     <div class="fire-inputs">
-                        <label class="field-value">年齢<input type="number" inputmode="numeric" id="fire1-age" step="1" value="46">歳</label>
-                        <label class="field-value">月収入<input type="number" inputmode="decimal" id="fire1-income" min="1" max="100" step="1" value="60">万円</label>
+                        <label class="field-value">年齢<input type="text" inputmode="numeric" id="fire1-age" maxlength="2" value="46">歳</label>
+                        <label class="field-value">月収入<input type="text" inputmode="numeric" id="fire1-income" maxlength="2" value="60">万円</label>
                     </div>
                 </fieldset>
-                <fieldset class="field fire" id="fire2" aria-label="FIRE2">
+                <fieldset class="field fire" id="fire2" aria-label="🐷バイト">
                     <div class="field-head">
-                        <label class="fire-toggle"><input type="checkbox" id="fire2-on">FIRE2</label>
+                        <label class="fire-toggle"><input type="checkbox" id="fire2-on">🐷バイト</label>
                         <span class="fire-range" id="fire2-range"></span>
                     </div>
                     <div class="fire-inputs">
-                        <label class="field-value">年齢<input type="number" inputmode="numeric" id="fire2-age" step="1" value="55">歳</label>
-                        <label class="field-value">月収入<input type="number" inputmode="decimal" id="fire2-income" min="1" max="100" step="1" value="20">万円</label>
+                        <label class="field-value">年齢<input type="text" inputmode="numeric" id="fire2-age" maxlength="2" value="55">歳</label>
+                        <label class="field-value">月収入<input type="text" inputmode="numeric" id="fire2-income" maxlength="2" value="10">万円</label>
+                    </div>
+                </fieldset>
+                <fieldset class="field fire" id="panda1" aria-label="🐼メイン">
+                    <div class="field-head">
+                        <label class="fire-toggle"><input type="checkbox" id="panda1-on">🐼メイン</label>
+                        <span class="fire-range" id="panda1-range"></span>
+                    </div>
+                    <div class="fire-inputs">
+                        <label class="field-value">年齢<input type="text" inputmode="numeric" id="panda1-age" maxlength="2" value="49">歳</label>
+                        <label class="field-value">月収入<input type="text" inputmode="numeric" id="panda1-income" maxlength="2" value="30">万円</label>
+                    </div>
+                </fieldset>
+                <fieldset class="field fire" id="panda2" aria-label="🐼バイト">
+                    <div class="field-head">
+                        <label class="fire-toggle"><input type="checkbox" id="panda2-on">🐼バイト</label>
+                        <span class="fire-range" id="panda2-range"></span>
+                    </div>
+                    <div class="fire-inputs">
+                        <label class="field-value">年齢<input type="text" inputmode="numeric" id="panda2-age" maxlength="2" value="55">歳</label>
+                        <label class="field-value">月収入<input type="text" inputmode="numeric" id="panda2-income" maxlength="2" value="10">万円</label>
                     </div>
                 </fieldset>
                 <p class="common-divider"><span>(以下より共通設定)</span></p>
@@ -115,7 +135,7 @@
                     <div class="field-head">
                         <label for="pension-input">60歳年金開始額</label>
                         <div class="field-value">
-                            <input type="number" inputmode="decimal" id="pension-input" min="20" max="40" step="1" value="20">
+                            <input type="text" inputmode="numeric" id="pension-input" maxlength="2" value="20">
                             <span>万円</span>
                         </div>
                     </div>
@@ -124,7 +144,7 @@
                     <div class="field-head">
                         <label for="final-input">最終残高</label>
                         <div class="field-value">
-                            <input type="number" inputmode="decimal" id="final-input" min="3000" max="10000" step="1000" value="3000">
+                            <input type="text" inputmode="numeric" id="final-input" maxlength="4" value="3000">
                             <span>万円</span>
                         </div>
                     </div>
@@ -133,7 +153,7 @@
                     <div class="field-head">
                         <label for="period-input">目標年齢</label>
                         <div class="field-value">
-                            <input type="number" inputmode="decimal" id="period-input" min="80" max="100" step="1" value="80">
+                            <input type="text" inputmode="numeric" id="period-input" maxlength="2" value="80">
                             <span id="period-unit-span">歳</span>
                         </div>
                     </div>
@@ -142,7 +162,7 @@
                     <div class="field-head">
                         <label for="nisa-input">非課税(NISA)枠額</label>
                         <div class="field-value">
-                            <input type="number" inputmode="decimal" id="nisa-input" min="3800" max="10000" step="100" value="3800">
+                            <input type="text" inputmode="numeric" id="nisa-input" maxlength="4" value="3800">
                             <span>万円</span>
                         </div>
                     </div>
