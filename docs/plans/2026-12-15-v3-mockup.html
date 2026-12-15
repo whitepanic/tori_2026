@@ -1,0 +1,35 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+*{box-sizing:border-box;margin:0;padding:0}html,body{height:100%}
+body{background:#f5f6f8;color:#1a2230;font-family:-apple-system,"Hiragino Sans",sans-serif}
+button{font:inherit;border:0;background:none;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid #1f5fbf;outline-offset:2px}
+.app{height:100%;display:grid;grid-template:"tabs" auto "head" auto "rates" auto "chart" minmax(0,1fr) "foot" auto/minmax(0,1fr);padding:14px 18px 8px;margin:0 auto}
+.tabs{grid-area:tabs;display:flex;background:#e3e6eb;border-radius:11px;padding:3px}
+.tabs button{flex:1;height:44px;border-radius:9px;font-size:15px;font-weight:600;color:#566173}.tabs .on{background:#fff;color:#1a2230}
+.head{grid-area:head;padding:22px 2px 16px}.l1,.l2{display:block}.l1{font-size:17px;font-weight:600}.l2{font-size:29px;font-weight:700;line-height:1.4;white-space:nowrap}.gross{font-size:16px;font-weight:500;color:#566173}
+.rates{grid-area:rates;display:flex;border-top:1px solid #d5dae1}
+.rates button{flex:1;text-align:left;padding:10px 2px 8px;border-top:3px solid transparent;margin-top:-1px}
+.rates span,.rates b{display:block}.rates span{font-size:13px;color:#566173}.rates b{font-size:18px;font-variant-numeric:tabular-nums}
+.rates .on{border-top-color:#d9590b}.rates .on span,.rates .on b{color:#bf4a05}
+.chart{grid-area:chart;min-height:0;margin-top:8px;overflow:hidden}.chart svg{display:block}
+.foot{grid-area:foot;display:flex;justify-content:space-between;font-size:15px;font-weight:600;color:#1f5fbf}.foot button{min-height:44px}
+@media(min-width:700px){.app{max-width:820px;padding:28px 40px 20px}.tabs button{font-size:16px}.head{padding:32px 2px 24px}.l1{font-size:21px}.l2{font-size:38px}.gross{font-size:20px}.rates span{font-size:15px}.rates b{font-size:23px}.chart{margin-top:20px}}
+@media(min-width:1000px){.app{max-width:1240px;grid-template:"tabs chart" auto "head chart" auto "rates chart" auto "foot chart" 1fr/340px minmax(0,1fr);column-gap:56px;padding:40px}.l2{font-size:34px}.chart{margin:0}.foot{align-items:flex-start;padding-top:20px}}
+</style></head><body><main class="app"><div class="tabs" id="tabs"></div><div class="head" id="head"></div><div class="rates" id="rates"></div><div class="chart" id="chart"></div><div class="foot"><button>設定変更</button><button>計算ログ</button></div></main><script>
+var A=[1.2,1.5,2.0],cur=1,rate=5,PEN=20,$=function(i){return document.getElementById(i)};
+function ann(r,n){return (1-Math.pow(1+r,-n))/r}
+function calc(a,y){var r=y/1200,N=432,M=192;return Math.floor((a*1e4-1e4*Math.pow(1+r,-N)+PEN*ann(r,N-M)*Math.pow(1+r,-M))/ann(r,N))}
+function net(a,p){var t=a*1e4,k=Math.min(t,3800)/t;return Math.floor(p*k+p*(1-k)*(1-.20315))}
+function series(a){var p=calc(a,rate),b=a*1e4,o=[];for(var y=0;y<=36;y++){o.push(b/1e4);for(var m=0;m<12;m++)b=b*(1+rate/1200)-(p-(y*12+m>=192?PEN:0))}return o}
+function chart(){var W=$('chart').clientWidth,H=$('chart').clientHeight;if(!W||!H)return;var f=W>600?14:12,L=34,R=12,top=28,bot=28,s=series(A[cur]),max=Math.ceil(Math.max.apply(0,s)*2-.001)/2,X=function(i){return L+(W-L-R)*i/36},Y=function(v){return top+(H-top-bot)*(1-v/max)},g='';
+for(var v=0;v<=max+.01;v+=.5)g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#d5dae1"/><text x="'+(L-8)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="'+f+'" fill="#566173">'+(v?v.toFixed(1):'0')+'</text>';
+var p=s.map(function(v,i){return X(i)+','+Y(v)}).join(' L'),px=X(16),py=Y(s[16]);
+g+='<path d="M'+p+' L'+X(36)+','+Y(0)+' L'+X(0)+','+Y(0)+'Z" fill="#1f5fbf" fill-opacity=".12"/><path d="M'+p+'" fill="none" stroke="#1f5fbf" stroke-width="2.5"/><line x1="'+px+'" x2="'+px+'" y1="'+py+'" y2="'+Y(0)+'" stroke="#1a2230" stroke-dasharray="3 4"/><circle cx="'+px+'" cy="'+py+'" r="5" fill="#1a2230"/><text x="'+(px+9)+'" y="'+(Y(0)-14)+'" font-size="'+(f+1)+'" font-weight="700" fill="#1a2230">年金'+PEN+'万円開始</text>';
+[0,16,26,36].forEach(function(i){g+='<text x="'+X(i)+'" y="'+(H-7)+'" font-size="'+f+'" text-anchor="'+(i===0?'start':i===36?'end':'middle')+'" fill="#566173">'+(44+i)+'歳</text>'});
+$('chart').innerHTML='<svg width="'+W+'" height="'+H+'" role="img" aria-label="資産残高の推移"><text x="0" y="12" font-size="'+f+'" fill="#566173">億円</text>'+g+'</svg>'}
+function draw(){var a=A[cur],p=calc(a,rate);
+$('tabs').innerHTML=A.map(function(x,k){return '<button aria-pressed="'+(k===cur)+'" class="'+(k===cur?'on':'')+'" onclick="cur='+k+';draw()">'+x+'億円</button>'}).join('');
+$('head').innerHTML='<span class="l1">'+a+'億円なら、</span><span class="l2">毎月'+net(a,p)+'万円<span class="gross">('+p+'万円)</span></span>';
+$('rates').innerHTML=[5,7,9].map(function(y){return '<button aria-pressed="'+(y===rate)+'" class="'+(y===rate?'on':'')+'" onclick="rate='+y+';draw()"><span>'+y+'%</span><b>'+net(a,calc(a,y))+'万円</b></button>'}).join('');chart()}
+draw();new ResizeObserver(chart).observe($('chart'));
+</script></body></html>

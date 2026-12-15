@@ -3,162 +3,160 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>資産運用シミュレーション v2</title>
-    <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>資産運用シミュレーション v3</title>
+    <!-- 端末に古いCSSが残らないよう、style.cssの変更時はvも更新する -->
+    <link rel="stylesheet" href="style.css?v=20261215">
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts@8.10.1"></script>
 </head>
 
 <body>
-    <div class="container">
-        <!-- サマリーバー -->
-        <div id="summary-bar" class="summary-bar">
-            <div>
-                <span class="summary-item">金融資産額 : <span id="summary-asset" class="highlight">1.5</span>億円</span><span
-                    class="summary-separator"> / </span>
-                <span class="summary-item">毎月生活費 : <span id="summary-withdrawal"
-                        class="highlight">0万円 (0万円)</span></span><span class="summary-separator"> / </span>
-                <span class="summary-item">目標年齢 : <span id="summary-period" class="highlight">80</span>歳</span><span
-                    class="summary-separator"> / </span>
-
-                <span class="summary-item">最終金額 : <span id="summary-final" class="highlight">10000</span>万円</span>
-
-            </div>
-
+    <main class="app">
+        <div class="tabs" id="tabs" role="group" aria-label="金融資産額">
+            <button type="button"></button>
+            <button type="button"></button>
+            <button type="button"></button>
         </div>
-        <button type="button" id="toggle-settings-btn" class="toggle-btn">設定変更</button>
 
+        <div class="head" aria-live="polite">
+            <span class="head-asset" id="head-asset"><em id="head-asset-amount"></em>で年利<em id="head-rate"></em>と物価<em id="head-inflation"></em>なら、</span>
+            <span class="head-amount"><span id="head-net"></span><span class="head-gross" id="head-gross"></span></span>
+            <span class="head-warning" id="head-warning" hidden>この条件では資産が足りません</span>
+        </div>
 
-        <div id="settings-panel" class="inputs-section hidden">
-            <div class="input-column">
-                <div class="input-group">
-                    <div class="input-header">
-                        <label for="asset-slider">金融資産額</label>
-                        <div class="input-with-unit">
-                            <input type="number" id="asset-input" min="1.5" max="5.0" step="0.1" value="1.5">
-                            <span>億円</span>
+        <div class="rates" id="rates" role="group" aria-label="利回り">
+            <button type="button"><span></span><b></b></button>
+            <button type="button"><span></span><b></b></button>
+            <button type="button"><span></span><b></b></button>
+        </div>
+
+        <div class="chart">
+            <span class="chart-unit">億円</span>
+            <div class="chart-body">
+                <div id="chart-withdrawal"></div>
+            </div>
+        </div>
+
+        <section id="settings-panel" class="panel" aria-label="設定">
+            <div class="panel-head">
+                <h2><span id="settings-asset"></span>の設定</h2>
+                <button type="button" class="panel-close" data-close>閉じる</button>
+            </div>
+            <div class="panel-body">
+                <div class="field field-inline">
+                    <label for="asset-input">資産</label>
+                    <div class="field-value">
+                        <input type="text" inputmode="decimal" id="asset-input" maxlength="3" value="1.5">
+                        <span>億円</span>
+                    </div>
+                    <input type="range" id="asset-slider" aria-label="資産" min="1" max="3" step="0.1" value="1.5">
+                </div>
+                <div class="field field-inline">
+                    <label for="yield-input">年利</label>
+                    <div class="field-value">
+                        <input type="text" inputmode="decimal" id="yield-input" maxlength="3" value="5">
+                        <span>%</span>
+                    </div>
+                    <input type="range" id="yield-slider" aria-label="年利" min="3" max="12" step="0.1" value="5">
+                </div>
+                <div class="field field-inline">
+                    <label for="inflation-input">物価</label>
+                    <div class="field-value">
+                        <input type="text" inputmode="decimal" id="inflation-input" maxlength="3" value="2">
+                        <span>%</span>
+                    </div>
+                    <input type="range" id="inflation-slider" aria-label="物価上昇率" min="0" max="3" step="0.1" value="2">
+                </div>
+                <fieldset class="field fire" id="fire1" aria-label="FIRE1">
+                    <div class="field-head">
+                        <label class="fire-toggle"><input type="checkbox" id="fire1-on">FIRE1</label>
+                        <span class="fire-range" id="fire1-range"></span>
+                    </div>
+                    <div class="fire-inputs">
+                        <label class="field-value">年齢<input type="number" inputmode="numeric" id="fire1-age" step="1" value="46">歳</label>
+                        <label class="field-value">月収入<input type="number" inputmode="decimal" id="fire1-income" min="1" max="100" step="1" value="60">万円</label>
+                    </div>
+                </fieldset>
+                <fieldset class="field fire" id="fire2" aria-label="FIRE2">
+                    <div class="field-head">
+                        <label class="fire-toggle"><input type="checkbox" id="fire2-on">FIRE2</label>
+                        <span class="fire-range" id="fire2-range"></span>
+                    </div>
+                    <div class="fire-inputs">
+                        <label class="field-value">年齢<input type="number" inputmode="numeric" id="fire2-age" step="1" value="55">歳</label>
+                        <label class="field-value">月収入<input type="number" inputmode="decimal" id="fire2-income" min="1" max="100" step="1" value="20">万円</label>
+                    </div>
+                </fieldset>
+                <div class="field" id="expenses">
+                    <div class="field-head">
+                        <span>特別支出</span>
+                        <span class="expense-note">その年齢になる年の12月に支出</span>
+                        <button type="button" class="round-btn" id="expense-add" aria-label="特別支出を追加">＋</button>
+                    </div>
+                    <div id="expense-rows"></div>
+                </div>
+                <div class="field">
+                    <div class="field-head">
+                        <label for="pension-input">60歳年金開始額</label>
+                        <div class="field-value">
+                            <input type="number" inputmode="decimal" id="pension-input" min="20" max="40" step="1" value="20">
+                            <span>万円</span>
                         </div>
                     </div>
-                    <input type="range" id="asset-slider" min="1.5" max="5.0" step="0.1" value="1.5">
-                    <div class="slider-labels">
-                        <span>1.5億円</span>
-                        <span>5.0億円</span>
+                </div>
+                <div class="field">
+                    <div class="field-head">
+                        <label for="final-input">最終残高</label>
+                        <div class="field-value">
+                            <input type="number" inputmode="decimal" id="final-input" min="3000" max="10000" step="1000" value="3000">
+                            <span>万円</span>
+                        </div>
                     </div>
                 </div>
-
-                <div class="input-group">
-                    <div class="input-header">
-                        <label for="period-slider">目標年齢</label>
-                        <div class="input-with-unit">
-                            <input type="number" id="period-input" min="80" max="100" step="1" value="80">
+                <div class="field">
+                    <div class="field-head">
+                        <label for="period-input">目標年齢</label>
+                        <div class="field-value">
+                            <input type="number" inputmode="decimal" id="period-input" min="80" max="100" step="1" value="80">
                             <span id="period-unit-span">歳</span>
                         </div>
                     </div>
-                    <input type="range" id="period-slider" min="80" max="100" step="1" value="80">
-                    <div class="slider-labels">
-                        <span>80歳</span>
-                        <span>100歳</span>
-                    </div>
                 </div>
-
-                <div class="input-group">
-                    <div class="input-header">
-                        <label for="nisa-slider">非課税(NISA)枠額</label>
-                        <div class="input-with-unit">
-                            <input type="number" id="nisa-input" min="3800" max="10000" step="100" value="3800">
+                <div class="field">
+                    <div class="field-head">
+                        <label for="nisa-input">非課税(NISA)枠額</label>
+                        <div class="field-value">
+                            <input type="number" inputmode="decimal" id="nisa-input" min="3800" max="10000" step="100" value="3800">
                             <span>万円</span>
                         </div>
                     </div>
-                    <input type="range" id="nisa-slider" min="3800" max="10000" step="100" value="3800">
-                    <div class="slider-labels">
-                        <span>3,800万円</span>
-                        <span>1億円</span>
-                    </div>
                 </div>
-
-                <div class="input-group">
-                    <div class="input-header">
+                <div class="field">
+                    <div class="field-head">
                         <label for="birthdate-input">生年月日</label>
-                        <div class="input-with-unit" style="padding: 2px 10px;">
-                            <input type="date" id="birthdate-input" value="1982-07-28" style="width:120px;">
+                        <div class="field-value">
+                            <input type="date" id="birthdate-input" value="1982-07-28">
                         </div>
-                    </div>
-                </div>
-
-
-            </div>
-
-            <div class="input-column">
-                <div class="input-group">
-                    <div class="input-header">
-                        <label for="yield-slider">利回り（年率）</label>
-                        <div class="input-with-unit">
-                            <input type="number" id="yield-input" min="3.0" max="12.0" step="0.1" value="5.0">
-                            <span>%</span>
-                        </div>
-                    </div>
-                    <input type="range" id="yield-slider" min="3.0" max="12.0" step="0.1" value="5.0">
-                    <div class="slider-labels">
-                        <span>3%</span>
-                        <span>12%</span>
-                    </div>
-                </div>
-
-                <div class="input-group">
-                    <div class="input-header">
-                        <label for="final-slider">最終残高</label>
-                        <div class="input-with-unit">
-                            <input type="number" id="final-input" min="1000" max="10000" step="1000" value="10000">
-                            <span>万円</span>
-                        </div>
-                    </div>
-                    <input type="range" id="final-slider" min="1000" max="10000" step="1000" value="10000">
-                    <div class="slider-labels">
-                        <span>1,000万円</span>
-                        <span>1億円</span>
-                    </div>
-                </div>
-
-
-
-                <div class="input-group">
-                    <div class="input-header">
-                        <label for="pension-slider">60歳年金開始額</label>
-                        <div class="input-with-unit">
-                            <input type="number" id="pension-input" min="20" max="40" step="1" value="20">
-                            <span>万円</span>
-                        </div>
-                    </div>
-                    <input type="range" id="pension-slider" min="20" max="40" step="1" value="20">
-                    <div class="slider-labels">
-                        <span>20万円</span>
-                        <span>40万円</span>
                     </div>
                 </div>
             </div>
+        </section>
+
+        <div class="foot">
+            <button type="button" id="toggle-settings-btn" aria-controls="settings-panel" aria-expanded="false">設定変更</button>
+            <button type="button" id="toggle-log-btn" aria-controls="log-panel" aria-expanded="false">計算ログ</button>
         </div>
 
-        <div class="results-section">
-            <div class="result-card" id="result-withdrawal-card">
-                <div class="result-header">
-                    <h2>
-                        毎月生活費 <span class="header-result" id="header-result-withdrawal"></span>
-                    </h2>
-                </div>
-                <div class="chart-container" style="height: 350px;">
-                    <div id="chart-withdrawal"></div>
-                </div>
+        <section id="log-panel" class="panel" aria-label="計算ログ">
+            <div class="panel-head">
+                <h2>計算ログ</h2>
+                <button type="button" class="panel-close" data-close>閉じる</button>
             </div>
-        </div>
-
-        <button type="button" id="toggle-log-btn" class="toggle-btn" style="color: #666; margin-top: 20px;">ログ表示</button>
-
-        <div id="log-panel" class="result-card hidden" style="margin-bottom: 20px; padding: 20px; font-family: monospace;">
-            <pre id="log-content" style="white-space: pre-wrap; font-size: 0.9em; line-height: 1.8; color: #333;"></pre>
-        </div>
-
-    </div>
+            <div class="panel-body">
+                <pre id="log-content"></pre>
+            </div>
+        </section>
+    </main>
     <script>
         const s = document.createElement('script');
         s.src = 'script.js?v=' + Date.now();
