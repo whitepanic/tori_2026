@@ -149,6 +149,11 @@ input:focus-visible {
     font-variant-numeric: tabular-nums;
 }
 
+/* 桁数が増えても1行に収まるよう、単位は数字より小さくする */
+.rates b small {
+    font-size: calc(1em - 4px);
+}
+
 .rates button[aria-pressed="true"] {
     border-top-color: var(--orange);
 }
@@ -276,7 +281,7 @@ input:focus-visible {
 }
 
 .field-inline .field-value input {
-    width: 46px;
+    width: 54px;
 }
 
 /* 2行のスライダーの開始位置を揃える */
@@ -316,6 +321,19 @@ input:focus-visible {
 
 .field-value input[type="date"] {
     width: 150px;
+}
+
+/* 入力できる桁数に合わせて幅を決める */
+.field:not(.field-inline) .field-value input[maxlength="2"] {
+    width: 46px;
+}
+
+.field:not(.field-inline) .field-value input[maxlength="3"] {
+    width: 54px;
+}
+
+.field:not(.field-inline) .field-value input[maxlength="4"] {
+    width: 64px;
 }
 
 input::-webkit-outer-spin-button,
@@ -444,22 +462,19 @@ input[type="range"]::-webkit-slider-thumb {
     color: var(--muted);
 }
 
+#start .fire-range {
+    display: block;
+    margin-top: 4px;
+}
+
 .fire-inputs {
     display: flex;
     justify-content: space-between;
+    align-items: center;
     margin-top: 6px;
 }
 
 .fire-inputs input {
-    width: 60px;
-}
-
-#start .fire-range {
-    flex: 1;
-    text-align: right;
-}
-
-#start .field-value input {
     width: 60px;
 }
 

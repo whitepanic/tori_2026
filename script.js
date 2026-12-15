@@ -4,36 +4,40 @@ const init = () => {
     const EXPENSE_COLOR = '#c62828';
     // グラフで60歳以降の1年に割り当てる幅 (60歳までを1とする)
     const SENIOR_YEAR_WIDTH = 0.3;
+    const AGE_LABEL_WIDTH = 29;
     const RATE_STEPS = [0, 2, 4];
     const DEFAULT_BIRTHDATE = '1982-07-28';
     const DEFAULT_ASSETS = [1.2, 1.5, 2.0];
     const LIMITS = {
         asset: { min: 1, max: 3, init: 1.5 },
-        period: { min: 80, max: 100, init: 80 },
-        final: { min: 3000, max: 10000, init: 3000 },
-        yield: { min: 3, max: 12, init: 5 },
-        inflation: { min: 0, max: 3, init: 2 },
-        pension: { min: 20, max: 40, init: 20 },
-        nisa: { min: 3800, max: 10000, init: 3800 }
+        period: { min: 80, max: 99, init: 80 },
+        final: { min: 3000, max: 9999, init: 3000 },
+        yield: { min: 0, max: 9.9, init: 5 },
+        inflation: { min: 0, max: 9.9, init: 2 },
+        pension: { min: 20, max: 99, init: 20 },
+        nisa: { min: 3800, max: 9999, init: 3800 }
     };
     const FIELDS = Object.keys(LIMITS);
     const COMMON_FIELDS = ['period', 'final', 'pension', 'nisa'];
     const PATTERN_FIELDS = FIELDS.filter((key) => !COMMON_FIELDS.includes(key));
-    const FIRE_DEFAULTS = {
-        fire1: { on: true, age: 46, income: 60 },
-        fire2: { on: true, age: 55, income: 20 }
+    // afterの収入が終わった翌月から始まる
+    const INCOMES = {
+        fire1: { label: '🐷メイン', icon: '🐷', after: null, defaults: { on: true, age: 46, income: 60 } },
+        fire2: { label: '🐷バイト', icon: '🐷', after: 'fire1', defaults: { on: true, age: 55, income: 10 } },
+        panda1: { label: '🐼メイン', icon: '🐼', after: null, defaults: { on: true, age: 49, income: 30 } },
+        panda2: { label: '🐼バイト', icon: '🐼', after: 'panda1', defaults: { on: true, age: 55, income: 10 } }
     };
-    const FIRE_KEYS = Object.keys(FIRE_DEFAULTS);
+    const INCOME_KEYS = Object.keys(INCOMES);
     const START_DEFAULT = { on: false, age: 50 };
-    const FIRE_INCOME = { min: 1, max: 100 };
-    const FIRE_COLOR = '#0f766e';
+    const INCOME_RANGE = { min: 1, max: 99 };
+    const INCOME_COLOR = '#0f766e';
     const PENSION_COLOR = '#6b3fa0';
     const EXPENSE_LISTS = {
-        expenses: { label: '特別支出', hasAge: true, defaults: [{ age: 48, name: '車', amount: 800 }] },
-        regulars: { label: '定期支出', hasAge: false, defaults: [{ name: '里帰り等', amount: 60 }, { name: '旅行等', amount: 120 }] }
+        expenses: { label: '特別支出', hasAge: true, maxAmount: 9999, defaults: [{ age: 48, name: '車', amount: 800 }] },
+        regulars: { label: '定期支出', hasAge: false, maxAmount: 999, defaults: [{ name: '里帰り等', amount: 60 }, { name: '旅行等', amount: 120 }] }
     };
     const EXPENSE_KEYS = Object.keys(EXPENSE_LISTS);
-    const EXPENSE_AMOUNT = { min: 1, max: 10000 };
+    const AGE_MAX = 99;
     const EXPENSE_MAX_ROWS = 5;
     const EXPENSE_NAME_LENGTH = 10;
 
@@ -72,8 +76,8 @@ const init = () => {
         if (!Number.isFinite(num)) return fallback;
         let rounded = num;
         if (key === 'period') rounded = Math.trunc(num);
-        // 入力欄は3文字までなので、10以上は整数にする
-        if (['asset', 'yield', 'inflation'].includes(key)) rounded = num >= 10 ? Math.round(num) : Math.round(num * 10) / 10;
+        if (key === 'asset') rounded = Math.round(num * 100) / 100;
+        if (['yield', 'inflation'].includes(key)) rounded = Math.round(num * 10) / 10;
         return Math.min(LIMITS[key].max, Math.max(LIMITS[key].min, rounded));
     };
 
@@ -85,7 +89,8 @@ const init = () => {
         min: minAge,
         max: common.period
     });
-    const getFireAgeRange = (common, pattern, key) => getAgeRange(common, key === 'fire2' ? pattern.fire1.age : undefined);
+    // 収入の年齢は目標年齢を超えてもよい (最後まで続く)
+    const getIncomeAgeRange = (common, pattern, key) => ({ min: getAgeRange(common, pattern[INCOMES[key].after]?.age).min, max: AGE_MAX });
 
     const getStartAgeRange = (common) => ({ min: getAge(common.birthdate), max: common.period - 1 });
 
@@ -93,7 +98,7 @@ const init = () => {
         const amount = parseFloat(source?.amount);
         const expense = {
             name: String(source?.name ?? '').slice(0, EXPENSE_NAME_LENGTH),
-            amount: Number.isFinite(amount) ? clamp(amount, EXPENSE_AMOUNT.min, EXPENSE_AMOUNT.max) : null
+            amount: Number.isFinite(amount) ? clamp(amount, 1, EXPENSE_LISTS[key].maxAmount) : null
         };
         if (!EXPENSE_LISTS[key].hasAge) return expense;
 
@@ -102,17 +107,17 @@ const init = () => {
         return { age: Number.isFinite(age) ? clamp(Math.trunc(age), min, max) : null, ...expense };
     };
 
-    const normalizeFire = (pattern, common) => {
-        FIRE_KEYS.forEach((key) => {
-            const source = pattern[key] || FIRE_DEFAULTS[key];
-            const defaults = FIRE_DEFAULTS[key];
-            const { min, max } = getFireAgeRange(common, pattern, key);
+    const normalizeIncomes = (pattern, common) => {
+        INCOME_KEYS.forEach((key) => {
+            const { after, defaults } = INCOMES[key];
+            const source = pattern[key] || defaults;
+            const { min, max } = getIncomeAgeRange(common, pattern, key);
             const age = parseFloat(source.age);
             const income = parseFloat(source.income);
             pattern[key] = {
-                on: source.on === true && (key === 'fire1' || pattern.fire1.on),
+                on: source.on === true && (!after || pattern[after].on),
                 age: clamp(Number.isFinite(age) ? Math.trunc(age) : defaults.age, min, max),
-                income: clamp(Number.isFinite(income) ? income : defaults.income, FIRE_INCOME.min, FIRE_INCOME.max)
+                income: clamp(Number.isFinite(income) ? income : defaults.income, INCOME_RANGE.min, INCOME_RANGE.max)
             };
         });
     };
@@ -127,7 +132,7 @@ const init = () => {
         };
     };
 
-    // 目標年齢と生年月日は年齢の範囲を決めるため、共通設定が変わると全ボタンの開始年とFIREにも影響する
+    // 目標年齢と生年月日は年齢の範囲を決めるため、共通設定が変わると全ボタンの開始年と収入にも影響する
     const normalizeState = (target) => {
         const { common, patterns } = target;
         EXPENSE_KEYS.forEach((key) => {
@@ -137,7 +142,7 @@ const init = () => {
         });
         patterns.forEach((pattern) => {
             normalizeStart(pattern, common);
-            normalizeFire(pattern, common);
+            normalizeIncomes(pattern, common);
         });
         return target;
     };
@@ -162,7 +167,8 @@ const init = () => {
 
         const patterns = DEFAULT_ASSETS.map((asset, i) => {
             const source = savedPatterns[i] || {};
-            const pattern = { start: source.start, fire1: source.fire1, fire2: source.fire2 };
+            const pattern = { start: source.start };
+            INCOME_KEYS.forEach((key) => { pattern[key] = source[key]; });
             PATTERN_FIELDS.forEach((key) => {
                 pattern[key] = normalize(key, source[key], key === 'asset' ? asset : undefined);
             });
@@ -235,14 +241,14 @@ const init = () => {
         return clamp(months - startMonth, 0, periodMonths);
     };
 
-    // FIRE1は開始月から、FIRE2はFIRE1終了の翌月から、それぞれ指定年齢になる年の12月まで
-    const getFireIncomes = (pattern, startMonth, periodMonths) => {
-        let from = 0;
-        return FIRE_KEYS.filter((key) => pattern[key].on).map((key) => {
+    // 収入は開始月から、バイトは収入終了の翌月から、それぞれ指定年齢になる年の12月まで
+    const getIncomes = (pattern, startMonth, periodMonths) => {
+        const ends = {};
+        return INCOME_KEYS.filter((key) => pattern[key].on).map((key) => {
+            const { label, icon, after } = INCOMES[key];
             const { age, income } = pattern[key];
-            const item = { name: key.toUpperCase(), from, to: getMonthsUntil(age, startMonth, periodMonths), amount: income, age };
-            from = item.to;
-            return item;
+            ends[key] = getMonthsUntil(age, startMonth, periodMonths);
+            return { name: label, icon, from: ends[after] ?? 0, to: ends[key], amount: income, age };
         }).filter((item) => item.to > item.from);
     };
 
@@ -253,6 +259,8 @@ const init = () => {
     };
 
     const formatRate = (rate) => Number(rate.toFixed(2)) + '%';
+    // 0.1万円未満は切り捨てて表示する
+    const formatMan = (man) => `${(Math.floor(man * 10) / 10).toFixed(1)}万円`;
     const formatAsset = (asset) => Number(asset.toFixed(2)) + '億円';
 
     const generateLog = (plan, { rate, living, gross, net }, regulars, baseAge, startMonth) => {
@@ -262,8 +270,8 @@ const init = () => {
         const nisaAssetMan = Math.min(assetMan, nisaMan);
         const ratioNisa = nisaAssetMan / assetMan;
         const pension = plan.incomes.find(({ name }) => name === '年金');
-        const fireLines = plan.incomes.filter((item) => item !== pension)
-            .map(({ name, from, to, amount, age }) => `\n・${name}収入: ${amount}万円/月 (${age}歳になる年の12月まで、${to - from}ヶ月)`).join('');
+        const incomeLines = plan.incomes.filter((item) => item !== pension)
+            .map(({ name, from, to, amount, age }) => `\n・${name}: ${amount}万円/月 (${age}歳になる年の12月まで、${to - from}ヶ月)`).join('');
         const expenseLines = plan.expenses
             .map(({ name, at, amount, age }) => `\n・特別支出: ${name} ${amount.toLocaleString()}万円 (${age}歳になる年の12月、${at}ヶ月目)`).join('');
 
@@ -280,23 +288,23 @@ const init = () => {
 ・最終残高: ${finalAmount.toLocaleString()}万円
 ・年利: ${rate}% (月利: ${(rate / 12).toFixed(3)}%)
 ・物価上昇率: ${inflation}% (生活費・定期支出・年金が毎年上がる)
-・年金収入: ${pensionAmt}万円/月 (${startMonth === null ? '今' : '開始時点'}の価値。受給開始時の額は${(pensionAmt * getPriceLevel(inflation, pension.from)).toFixed(1)}万円、受給 ${pension.to - pension.from}ヶ月)${fireLines}${expenseLines}${regularLines}
-・年金とFIRE収入は手取り額として扱い、税金を引かない
+・年金収入: ${pensionAmt}万円/月 (${startMonth === null ? '今' : '開始時点'}の価値。受給開始時の額は${(pensionAmt * getPriceLevel(inflation, pension.from)).toFixed(1)}万円、受給 ${pension.to - pension.from}ヶ月)${incomeLines}${expenseLines}${regularLines}
+・年金と🐷🐼の収入は手取り額として扱い、税金を引かない
 
 [ 税率 ]
 ・課税対象の割合: ${((1 - ratioNisa) * 100).toFixed(2)}% (資産のうちNISA枠を超える分)
 ・取り崩し額にかかる税率: ${((1 - ratioNisa) * 100).toFixed(2)}% × 20.315% = ${(taxRate * 100).toFixed(2)}%
 
 [ 計算方法 ]
-・毎月の取り崩し額 = (生活費 + 定期支出の月割り - 年金・FIRE収入) ÷ (1 - ${(taxRate * 100).toFixed(2)}%)
+・毎月の取り崩し額 = (生活費 + 定期支出の月割り - 年金と🐷🐼の収入) ÷ (1 - ${(taxRate * 100).toFixed(2)}%)
 ・収入が支出を上回る月は、差額を資産に加える
 ・${targetAge}歳の残高が最終残高になる生活費を逆算
 
 [ 結果 (${startMonth === null ? '今' : '開始時点'}の価値) ]
 ・毎月使える合計: ${living.toFixed(2)}万円 - 定期支出の月割り: ${(living - net).toFixed(2)}万円
-・税引後 生活費: ${Math.floor(net).toLocaleString()}万円 (${net.toFixed(2)}万円)
-・税引前 (収入がない月に生活費として取り崩す額): ${Math.floor(gross).toLocaleString()}万円 (${gross.toFixed(2)}万円)
-・${targetAge}歳時点で実際に使う額: ${Math.floor(net * getPriceLevel(inflation, periodMonths - 1)).toLocaleString()}万円`;
+・税引後 生活費: ${formatMan(net)}
+・税引前 (収入がない月に生活費として取り崩す額): ${formatMan(gross)}
+・${targetAge}歳時点で実際に使う額: ${formatMan(net * getPriceLevel(inflation, periodMonths - 1))}`;
     };
 
     // 横軸は開始・60歳・目標年齢を優先し、近すぎる10歳刻みは省く
@@ -309,6 +317,26 @@ const init = () => {
         return ages;
     };
 
+    // 縦軸の数字と余白を除いた幅
+    const getPlotWidth = () => $('chart-withdrawal').clientWidth - 60;
+    const estimateTextWidth = (text) => [...text].reduce((sum, char) => sum + (char.charCodeAt(0) < 256 ? 8 : 13), 0);
+
+    // 点線の年齢を横軸の下に置く。隣と重なる場合は1段下げ、2段目も空いていなければ省く
+    const placeEventAges = (events, axisAges, toRatio) => {
+        const plotWidth = getPlotWidth();
+        const taken = [axisAges.map((age) => toRatio(age) * plotWidth), []];
+        const placed = [];
+        events.forEach(({ x, age, color }) => {
+            if (axisAges.includes(age) || placed.some((item) => item.age === age)) return;
+            const left = toRatio(x) * plotWidth;
+            const row = taken.findIndex((positions) => positions.every((other) => Math.abs(other - left) >= AGE_LABEL_WIDTH));
+            if (row < 0) return;
+            taken[row].push(left);
+            placed.push({ x, age, color, row });
+        });
+        return placed;
+    };
+
     const renderChart = (data, baseAge, targetAge, pensionAmt, incomes, expenses) => {
         const yMax = Math.ceil(Math.max(...data) * 2 - 0.001) / 2;
         // 出来事が集まる60歳までを広く見せるため、60歳以降は1年の幅を狭める
@@ -319,15 +347,17 @@ const init = () => {
         const axisAges = getAxisAges(baseAge, targetAge, toX);
         const showPension = baseAge <= 60 && targetAge >= 60;
 
-        const events = incomes.map(({ to, amount, age }) => ({
+        const events = incomes.map(({ icon, to, amount, age }) => ({
+            age: Math.min(age, targetAge),
             x: baseAge + to / 12,
-            text: `~${age}歳月${amount}万円`,
-            color: FIRE_COLOR
+            text: `~${icon}${amount}万円`,
+            color: INCOME_COLOR
         }));
-        if (showPension) events.push({ x: 60, text: `60歳~月${pensionAmt}万円`, color: PENSION_COLOR });
+        if (showPension) events.push({ age: 60, x: 60, text: `年金${pensionAmt}万円~`, color: PENSION_COLOR });
         expenses.forEach(({ name, at, amount, age }) => events.push({
+            age,
             x: baseAge + at / 12,
-            text: `${age}歳 ${name} ${amount.toLocaleString()}万円`,
+            text: `❗${name} ${amount.toLocaleString()}万円`,
             color: EXPENSE_COLOR
         }));
         events.sort((a, b) => a.x - b.x);
@@ -335,6 +365,8 @@ const init = () => {
             const i = Math.min(Math.floor(x - baseAge), data.length - 2);
             return data[i] + (data[i + 1] - data[i]) * (x - baseAge - i);
         };
+
+        const ageLabels = placeEventAges(events, axisAges, (age) => (toX(age) - baseAge) / (maxX - baseAge));
 
         const options = {
             series: [{ name: '資産残高', data: data.map((y, i) => ({ x: toX(baseAge + i), y })) }],
@@ -380,7 +412,8 @@ const init = () => {
                 })),
                 // 年齢が近くてもラベルが重ならないよう、1件ごとに段をずらす
                 xaxis: [...events.map(({ x, text, color }, i) => {
-                    const alignEnd = (toX(x) - baseAge) / (maxX - baseAge) > 0.55;
+                    const left = (toX(x) - baseAge) / (maxX - baseAge) * getPlotWidth();
+                    const alignEnd = left + estimateTextWidth(text) > getPlotWidth();
                     return {
                         x: toX(x),
                         borderColor: color,
@@ -396,7 +429,19 @@ const init = () => {
                             style: { color, background: 'transparent', fontSize: '13px', fontWeight: 700 }
                         }
                     };
-                }), ...(compressed ? [{ x: 60, x2: maxX, fillColor: PENSION_COLOR, opacity: 0.2, borderColor: 'transparent' }] : [])],
+                }), ...ageLabels.map(({ x, age, color, row }) => ({
+                    x: toX(x),
+                    borderColor: 'transparent',
+                    label: {
+                        text: `${age}歳`,
+                        orientation: 'horizontal',
+                        position: 'bottom',
+                        textAnchor: 'middle',
+                        offsetY: 24 + row * 14,
+                        borderWidth: 0,
+                        style: { color, background: 'transparent', fontSize: '12px', fontWeight: 700 }
+                    }
+                })), ...(compressed ? [{ x: 60, x2: maxX, fillColor: PENSION_COLOR, opacity: 0.2, borderColor: 'transparent' }] : [])],
                 points: events.map(({ x, color }) => ({
                     x: toX(x),
                     y: balanceAt(x),
@@ -427,37 +472,32 @@ const init = () => {
             dataLabels: { enabled: false },
             stroke: { curve: 'straight', width: 2.5 },
             fill: { type: 'solid', opacity: 0.12 },
-            grid: { borderColor: '#dde2e9', padding: { left: 8, right: 14, top: 0, bottom: 0 } }
+            grid: { borderColor: '#dde2e9', padding: { left: 8, right: 14, top: 0, bottom: 14 } }
         });
         withdrawalChart.render();
     };
 
     const renderStart = (startMonth) => {
         const { start } = current();
-        const { min, max } = getStartAgeRange(common);
         const input = $('start-age');
         $('start').classList.toggle('off', !start.on);
         $('start-on').checked = start.on;
         $('start-range').textContent = start.on ? `${formatStartMonth(startMonth)}から` : '';
-        input.min = min;
-        input.max = max;
         input.disabled = !start.on;
         if (input !== document.activeElement) input.value = start.age;
     };
 
-    const renderFire = (startMonth) => {
+    const renderIncomes = (startMonth) => {
         const p = current();
         const endYear = (key) => getBirthYear(common.birthdate) + p[key].age;
-        FIRE_KEYS.forEach((key) => {
-            const locked = key === 'fire2' && !p.fire1.on;
-            const { min, max } = getFireAgeRange(common, p, key);
+        INCOME_KEYS.forEach((key) => {
+            const { after } = INCOMES[key];
+            const locked = after !== null && !p[after].on;
             $(key).classList.toggle('off', !p[key].on);
             $(key).classList.toggle('locked', locked);
             $(key).classList.toggle('excluded', p[key].on && isBeforeStart(p, p[key].age));
             $(`${key}-on`).checked = p[key].on;
             $(`${key}-on`).disabled = locked;
-            $(`${key}-age`).min = min;
-            $(`${key}-age`).max = max;
             ['age', 'income'].forEach((name) => {
                 const input = $(`${key}-${name}`);
                 input.disabled = !p[key].on;
@@ -465,24 +505,29 @@ const init = () => {
                 if (input !== document.activeElement) input.value = p[key][name];
             });
         });
-        const fire2From = isBeforeStart(p, p.fire1.age) ? formatStartMonth(startMonth) : `${endYear('fire1') + 1}年1月`;
-        $('fire1-range').textContent = `${endYear('fire1')}年12月まで`;
-        $('fire2-range').textContent = endYear('fire2') > endYear('fire1')
-            ? `${fire2From}〜${endYear('fire2')}年12月`
-            : 'FIRE1と同じ年齢のため期間なし';
-        FIRE_KEYS.filter((key) => $(key).classList.contains('excluded')).forEach((key) => {
-            $(`${key}-range`).textContent = '開始年より前のため対象外';
+        INCOME_KEYS.forEach((key) => {
+            const { after } = INCOMES[key];
+            let text = `${endYear(key)}年12月まで`;
+            if ($(key).classList.contains('excluded')) {
+                text = '開始年より前のため対象外';
+            } else if (after && endYear(key) <= endYear(after)) {
+                text = `${INCOMES[after].label}と同じ年齢のため期間なし`;
+            } else if (after) {
+                const from = isBeforeStart(p, p[after].age) ? formatStartMonth(startMonth) : `${endYear(after) + 1}年1月`;
+                text = `${from}〜${endYear(key)}年12月`;
+            }
+            $(`${key}-range`).textContent = text;
         });
     };
 
     const createExpenseRow = (key, index) => {
-        const { label, hasAge } = EXPENSE_LISTS[key];
+        const { label, hasAge, maxAmount } = EXPENSE_LISTS[key];
         const row = document.createElement('div');
         row.className = 'expense-row';
         row.innerHTML = `
-            ${hasAge ? '<label class="field-value"><input type="number" inputmode="numeric" step="1" data-name="age" aria-label="年齢">歳</label>' : ''}
+            ${hasAge ? '<label class="field-value"><input type="text" inputmode="numeric" maxlength="2" data-name="age" aria-label="年齢">歳</label>' : ''}
             <label class="field-value expense-name"><input type="text" maxlength="${EXPENSE_NAME_LENGTH}" data-name="name" aria-label="内容" placeholder="内容"></label>
-            <label class="field-value"><input type="number" inputmode="decimal" step="1" data-name="amount" aria-label="金額">万円</label>
+            <label class="field-value"><input type="text" inputmode="numeric" maxlength="${String(maxAmount).length}" data-name="amount" aria-label="金額">万円</label>
             <button type="button" class="round-btn remove-btn" aria-label="${label}を削除">−</button>`;
         row.dataset.index = index;
         return row;
@@ -516,14 +561,14 @@ const init = () => {
 
     const render = () => {
         const p = current();
-        const totalAssetMan = p.asset * 10000;
+        const totalAssetMan = Math.round(p.asset * 10000);
         const baseAge = p.start.on ? p.start.age : getAge(common.birthdate);
         const startMonth = getStartMonth(p);
         const periodYears = Math.max(1, common.period - baseAge);
         const periodMonths = periodYears * 12;
         const monthsPre60 = Math.max(0, (60 - baseAge) * 12);
 
-        const fireIncomes = getFireIncomes(p, startMonth, periodMonths);
+        const incomes = getIncomes(p, startMonth, periodMonths);
         const expenses = common.expenses.filter(({ age, amount }) => age !== null && amount !== null && !isBeforeStart(p, age)).map((expense) => ({
             ...expense,
             name: expense.name.trim() || '特別支出',
@@ -537,7 +582,7 @@ const init = () => {
             finalAmount: common.final,
             inflation: p.inflation,
             taxRate: Math.max(0, 1 - common.nisa / totalAssetMan) * TAX_RATE,
-            incomes: [...fireIncomes, { name: '年金', from: monthsPre60, to: periodMonths, amount: common.pension, indexed: true }],
+            incomes: [...incomes, { name: '年金', from: monthsPre60, to: periodMonths, amount: common.pension, indexed: true }],
             expenses
         };
 
@@ -555,25 +600,27 @@ const init = () => {
         });
         rateButtons.forEach((button, i) => {
             button.children[0].textContent = formatRate(results[i].rate);
-            button.children[1].textContent = `${Math.floor(results[i].net).toLocaleString()}万円`;
+            const unit = document.createElement('small');
+            unit.textContent = '万円';
+            button.children[1].replaceChildren(formatMan(results[i].net).replace('万円', ''), unit);
             button.setAttribute('aria-pressed', i === rateIndex);
         });
 
-        $('head-asset-amount').textContent = formatAsset(p.asset);
+        $('head-asset-amount').textContent = `${p.asset.toFixed(2)}億円`;
         $('head-rate').textContent = formatRate(selected.rate);
         $('head-inflation').textContent = formatRate(p.inflation);
-        $('head-net').textContent = `毎月${Math.floor(selected.net).toLocaleString()}万円`;
-        $('head-gross').textContent = `(${Math.floor(selected.gross).toLocaleString()}万円)`;
+        $('head-net').textContent = `毎月${formatMan(selected.net)}`;
+        $('head-gross').textContent = `(${formatMan(selected.gross)})`;
         $('settings-asset').textContent = formatAsset(p.asset);
-        $('period-unit-span').textContent = `歳 (${periodYears}年)`;
+        $('period-unit-span').textContent = `歳 (残${periodYears}年)`;
         $('log-content').textContent = generateLog(plan, selected, regulars, baseAge, p.start.on ? startMonth : null);
 
         const balances = simulateBalances(plan, selected.rate, selected.living).map((balance) => balance / 10000);
         $('head-warning').hidden = selected.net >= 1 && balances.every((balance) => balance >= 0);
         const data = balances.map((balance) => Math.max(0, balance));
-        renderChart(data, baseAge, baseAge + periodYears, common.pension, fireIncomes, expenses);
+        renderChart(data, baseAge, baseAge + periodYears, common.pension, incomes, expenses);
         renderStart(startMonth);
-        renderFire(startMonth);
+        renderIncomes(startMonth);
         renderExpenses();
     };
 
@@ -620,11 +667,11 @@ const init = () => {
     });
 
     const getOptionRange = (key, name) => {
-        if (name === 'income') return FIRE_INCOME;
-        return key === 'start' ? getStartAgeRange(common) : getFireAgeRange(common, current(), key);
+        if (name === 'income') return INCOME_RANGE;
+        return key === 'start' ? getStartAgeRange(common) : getIncomeAgeRange(common, current(), key);
     };
 
-    ['start', ...FIRE_KEYS].forEach((key) => {
+    ['start', ...INCOME_KEYS].forEach((key) => {
         $(`${key}-on`).addEventListener('change', (e) => {
             update(key, { ...current()[key], on: e.target.checked });
         });
@@ -665,7 +712,7 @@ const init = () => {
                 return;
             }
             const value = parseFloat(target.value);
-            const { min, max } = target.dataset.name === 'age' ? getAgeRange(common) : EXPENSE_AMOUNT;
+            const { min, max } = target.dataset.name === 'age' ? getAgeRange(common) : { min: 1, max: EXPENSE_LISTS[key].maxAmount };
             if (value >= min && value <= max) updateRow(target, value);
         });
         rows.addEventListener('change', ({ target }) => {
@@ -735,6 +782,14 @@ const init = () => {
     }
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeAll();
+    });
+    // 年齢ラベルの重なりは幅で決まるため、幅が変わったら配置し直す
+    let chartWidth = $('chart-withdrawal').clientWidth;
+    window.addEventListener('resize', () => {
+        const width = $('chart-withdrawal').clientWidth;
+        if (width === chartWidth) return;
+        chartWidth = width;
+        render();
     });
     window.matchMedia('(min-width: 1000px)').addEventListener('change', closeAll);
 
