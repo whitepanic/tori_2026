@@ -90,7 +90,7 @@ const init = () => {
         max: common.period
     });
     // 収入の年齢は目標年齢を超えてもよい (最後まで続く)
-    const getIncomeAgeRange = (common, pattern, key) => ({ min: getAgeRange(common, pattern[INCOMES[key].after]?.age).min, max: AGE_MAX });
+    const getIncomeAgeRange = (common, key) => ({ min: getAgeRange(common, common[INCOMES[key].after]?.age).min, max: AGE_MAX });
 
     const getStartAgeRange = (common) => ({ min: getAge(common.birthdate), max: common.period - 1 });
 
@@ -107,15 +107,15 @@ const init = () => {
         return { age: Number.isFinite(age) ? clamp(Math.trunc(age), min, max) : null, ...expense };
     };
 
-    const normalizeIncomes = (pattern, common) => {
+    const normalizeIncomes = (common) => {
         INCOME_KEYS.forEach((key) => {
             const { after, defaults } = INCOMES[key];
-            const source = pattern[key] || defaults;
-            const { min, max } = getIncomeAgeRange(common, pattern, key);
+            const source = common[key] || defaults;
+            const { min, max } = getIncomeAgeRange(common, key);
             const age = parseFloat(source.age);
             const income = parseFloat(source.income);
-            pattern[key] = {
-                on: source.on === true && (!after || pattern[after].on),
+            common[key] = {
+                on: source.on === true && (!after || common[after].on),
                 age: clamp(Number.isFinite(age) ? Math.trunc(age) : defaults.age, min, max),
                 income: clamp(Number.isFinite(income) ? income : defaults.income, INCOME_RANGE.min, INCOME_RANGE.max)
             };
@@ -132,7 +132,7 @@ const init = () => {
         };
     };
 
-    // 目標年齢と生年月日は年齢の範囲を決めるため、共通設定が変わると全ボタンの開始年と収入にも影響する
+    // 目標年齢と生年月日は年齢の範囲を決めるため、共通設定が変わると全ボタンの開始年にも影響する
     const normalizeState = (target) => {
         const { common, patterns } = target;
         EXPENSE_KEYS.forEach((key) => {
@@ -140,10 +140,8 @@ const init = () => {
                 .slice(0, EXPENSE_MAX_ROWS)
                 .map((expense) => normalizeExpense(key, expense, common));
         });
-        patterns.forEach((pattern) => {
-            normalizeStart(pattern, common);
-            normalizeIncomes(pattern, common);
-        });
+        normalizeIncomes(common);
+        patterns.forEach((pattern) => normalizeStart(pattern, common));
         return target;
     };
 
@@ -164,11 +162,12 @@ const init = () => {
             regularsOn: savedCommon.regularsOn !== false
         };
         COMMON_FIELDS.forEach((key) => { common[key] = normalize(key, savedCommon[key]); });
+        // 収入が共通設定になる前の旧データは、最後に選んでいたボタンの値を引き継ぐ
+        INCOME_KEYS.forEach((key) => { common[key] = savedCommon[key] ?? savedPatterns[active]?.[key]; });
 
         const patterns = DEFAULT_ASSETS.map((asset, i) => {
             const source = savedPatterns[i] || {};
             const pattern = { start: source.start };
-            INCOME_KEYS.forEach((key) => { pattern[key] = source[key]; });
             PATTERN_FIELDS.forEach((key) => {
                 pattern[key] = normalize(key, source[key], key === 'asset' ? asset : undefined);
             });
@@ -242,11 +241,11 @@ const init = () => {
     };
 
     // 収入は開始月から、バイトは収入終了の翌月から、それぞれ指定年齢になる年の12月まで
-    const getIncomes = (pattern, startMonth, periodMonths) => {
+    const getIncomes = (startMonth, periodMonths) => {
         const ends = {};
-        return INCOME_KEYS.filter((key) => pattern[key].on).map((key) => {
+        return INCOME_KEYS.filter((key) => common[key].on).map((key) => {
             const { label, icon, after } = INCOMES[key];
-            const { age, income } = pattern[key];
+            const { age, income } = common[key];
             ends[key] = getMonthsUntil(age, startMonth, periodMonths);
             return { name: label, icon, from: ends[after] ?? 0, to: ends[key], amount: income, age };
         }).filter((item) => item.to > item.from);
@@ -489,20 +488,20 @@ const init = () => {
 
     const renderIncomes = (startMonth) => {
         const p = current();
-        const endYear = (key) => getBirthYear(common.birthdate) + p[key].age;
+        const endYear = (key) => getBirthYear(common.birthdate) + common[key].age;
         INCOME_KEYS.forEach((key) => {
             const { after } = INCOMES[key];
-            const locked = after !== null && !p[after].on;
-            $(key).classList.toggle('off', !p[key].on);
+            const locked = after !== null && !common[after].on;
+            $(key).classList.toggle('off', !common[key].on);
             $(key).classList.toggle('locked', locked);
-            $(key).classList.toggle('excluded', p[key].on && isBeforeStart(p, p[key].age));
-            $(`${key}-on`).checked = p[key].on;
+            $(key).classList.toggle('excluded', common[key].on && isBeforeStart(p, common[key].age));
+            $(`${key}-on`).checked = common[key].on;
             $(`${key}-on`).disabled = locked;
             ['age', 'income'].forEach((name) => {
                 const input = $(`${key}-${name}`);
-                input.disabled = !p[key].on;
+                input.disabled = !common[key].on;
                 // 入力途中の値を書き換えない
-                if (input !== document.activeElement) input.value = p[key][name];
+                if (input !== document.activeElement) input.value = common[key][name];
             });
         });
         INCOME_KEYS.forEach((key) => {
@@ -513,7 +512,7 @@ const init = () => {
             } else if (after && endYear(key) <= endYear(after)) {
                 text = `${INCOMES[after].label}と同じ年齢のため期間なし`;
             } else if (after) {
-                const from = isBeforeStart(p, p[after].age) ? formatStartMonth(startMonth) : `${endYear(after) + 1}年1月`;
+                const from = isBeforeStart(p, common[after].age) ? formatStartMonth(startMonth) : `${endYear(after) + 1}年1月`;
                 text = `${from}〜${endYear(key)}年12月`;
             }
             $(`${key}-range`).textContent = text;
@@ -568,7 +567,7 @@ const init = () => {
         const periodMonths = periodYears * 12;
         const monthsPre60 = Math.max(0, (60 - baseAge) * 12);
 
-        const incomes = getIncomes(p, startMonth, periodMonths);
+        const incomes = getIncomes(startMonth, periodMonths);
         const expenses = common.expenses.filter(({ age, amount }) => age !== null && amount !== null && !isBeforeStart(p, age)).map((expense) => ({
             ...expense,
             name: expense.name.trim() || '特別支出',
@@ -668,12 +667,12 @@ const init = () => {
 
     const getOptionRange = (key, name) => {
         if (name === 'income') return INCOME_RANGE;
-        return key === 'start' ? getStartAgeRange(common) : getIncomeAgeRange(common, current(), key);
+        return key === 'start' ? getStartAgeRange(common) : getIncomeAgeRange(common, key);
     };
 
     ['start', ...INCOME_KEYS].forEach((key) => {
         $(`${key}-on`).addEventListener('change', (e) => {
-            update(key, { ...current()[key], on: e.target.checked });
+            update(key, { ...ownerOf(key)[key], on: e.target.checked });
         });
 
         (key === 'start' ? ['age'] : ['age', 'income']).forEach((name) => {
@@ -683,12 +682,12 @@ const init = () => {
                 const value = parseFloat(input.value);
                 const { min, max } = getOptionRange(key, name);
                 if (!(value >= min && value <= max) || (name === 'age' && !Number.isInteger(value))) return;
-                update(key, { ...current()[key], [name]: value });
+                update(key, { ...ownerOf(key)[key], [name]: value });
             });
             input.addEventListener('change', () => {
                 const value = parseFloat(input.value);
-                if (Number.isFinite(value)) update(key, { ...current()[key], [name]: value });
-                input.value = current()[key][name];
+                if (Number.isFinite(value)) update(key, { ...ownerOf(key)[key], [name]: value });
+                input.value = ownerOf(key)[key][name];
             });
         });
     });
