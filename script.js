@@ -389,7 +389,9 @@ const init = () => {
     };
 
     const renderChart = (data, flows, baseAge, targetAge, pensionAmt, incomes, expenses, loan) => {
-        const yMax = Math.ceil(Math.max(...data) * 2 - 0.001) / 2;
+        const yMax = Math.ceil(Math.max(...data) * 10 - 0.001) / 10;
+        // 推移が見えるよう、縦軸は0ではなく最低残高の少し下から始める
+        const yMin = Math.max(0, Math.floor(Math.min(...data) * 10 - 1) / 10);
         // 出来事が集まる60歳までを広く見せるため、60歳以降は1年の幅を狭める
         const compressed = baseAge < 60 && targetAge > 60;
         const toX = (age) => compressed && age > 60 ? 60 + (age - 60) * SENIOR_YEAR_WIDTH : age;
@@ -449,22 +451,22 @@ const init = () => {
                 tooltip: { enabled: false }
             },
             yaxis: {
-                min: 0,
+                min: yMin,
                 max: yMax,
-                tickAmount: Math.round(yMax * 10),
+                tickAmount: Math.round((yMax - yMin) * 10),
                 labels: {
                     minWidth: 22,
-                    // 目盛線は1,000万円ごと、数字は5,000万円ごとに表示する
+                    // 目盛線は1,000万円ごと。数字は表示幅が1億円を超えるときは5,000万円ごとに絞る
                     formatter: (val) => {
-                        if (Math.round(val * 10) % 5 !== 0) return '';
+                        if (Math.round(val * 10) % (yMax - yMin > 1 ? 5 : 1) !== 0) return '';
                         return val ? val.toFixed(1) : '0';
                     },
                     style: { colors: '#566173', fontSize: '12px' }
                 }
             },
             annotations: {
-                yaxis: Array.from({ length: yMax * 2 + 1 }, (_, i) => ({
-                    y: i / 2,
+                yaxis: Array.from({ length: Math.floor(yMax * 2) - Math.ceil(yMin * 2) + 1 }, (_, i) => ({
+                    y: (i + Math.ceil(yMin * 2)) / 2,
                     borderColor: '#aab4c2',
                     strokeDashArray: 0
                 })),
