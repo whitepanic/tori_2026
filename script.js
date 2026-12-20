@@ -5,20 +5,23 @@ const init = () => {
     // グラフで60歳以降の1年に割り当てる幅 (60歳までを1とする)
     const SENIOR_YEAR_WIDTH = 0.3;
     const AGE_LABEL_WIDTH = 29;
-    const RATE_STEPS = [0, 2, 4];
+    const RATE_STEPS = [0, 1, 2, 3];
     const DEFAULT_BIRTHDATE = '1982-07-28';
     const DEFAULT_ASSETS = [1.2, 1.5, 2.0];
     const LIMITS = {
         asset: { min: 1, max: 3, init: 1.5 },
         period: { min: 80, max: 99, init: 80 },
-        final: { min: 3000, max: 9999, init: 3000 },
+        final: { min: 3, max: 20, init: 3 }, // 千万円
         yield: { min: 0, max: 9.9, init: 5 },
         inflation: { min: 0, max: 9.9, init: 2 },
         pension: { min: 20, max: 99, init: 20 },
-        nisa: { min: 3800, max: 9999, init: 3800 }
+        nisa: { min: 3800, max: 9999, init: 3800 },
+        loan: { min: 1, max: 99, init: 15 } // 万円/月
     };
     const FIELDS = Object.keys(LIMITS);
-    const COMMON_FIELDS = ['period', 'final', 'pension', 'nisa'];
+    const COMMON_FIELDS = ['period', 'final', 'pension', 'nisa', 'loan'];
+    // 住宅ローンの最終返済月
+    const LOAN_END = { year: 2052, month: 2 };
     const PATTERN_FIELDS = FIELDS.filter((key) => !COMMON_FIELDS.includes(key));
     // afterの収入が終わった翌月から始まる
     const INCOMES = {
@@ -32,9 +35,10 @@ const init = () => {
     const INCOME_RANGE = { min: 1, max: 99 };
     const INCOME_COLOR = '#0f766e';
     const PENSION_COLOR = '#6b3fa0';
+    const LOAN_COLOR = '#8d5524';
     const EXPENSE_LISTS = {
         expenses: { label: '特別支出', hasAge: true, maxAmount: 9999, defaults: [{ age: 48, name: '車', amount: 800 }] },
-        regulars: { label: '定期支出', hasAge: false, maxAmount: 999, defaults: [{ name: '里帰り等', amount: 60 }, { name: '旅行等', amount: 120 }] }
+        regulars: { label: '年定期支出', hasAge: false, maxAmount: 999, defaults: [{ name: '里帰り等', amount: 60 }, { name: '旅行等', amount: 120 }] }
     };
     const EXPENSE_KEYS = Object.keys(EXPENSE_LISTS);
     const AGE_MAX = 99;
@@ -75,6 +79,7 @@ const init = () => {
         const num = parseFloat(value);
         if (!Number.isFinite(num)) return fallback;
         let rounded = num;
+        if (['final', 'loan'].includes(key)) rounded = Math.round(num);
         if (key === 'period') rounded = Math.trunc(num);
         if (key === 'asset') rounded = Math.round(num * 100) / 100;
         if (['yield', 'inflation'].includes(key)) rounded = Math.round(num * 10) / 10;
@@ -159,9 +164,12 @@ const init = () => {
             birthdate: isValidBirthdate(savedCommon.birthdate) ? savedCommon.birthdate : DEFAULT_BIRTHDATE,
             expenses: savedCommon.expenses,
             regulars: savedCommon.regulars,
-            regularsOn: savedCommon.regularsOn !== false
+            regularsOn: savedCommon.regularsOn === true,
+            loanOn: savedCommon.loanOn !== false
         };
-        COMMON_FIELDS.forEach((key) => { common[key] = normalize(key, savedCommon[key]); });
+        // 最終残高を万円で保存していた旧データは千万円に直す
+        const savedFinal = savedCommon.final >= 1000 ? savedCommon.final / 1000 : savedCommon.final;
+        COMMON_FIELDS.forEach((key) => { common[key] = normalize(key, key === 'final' ? savedFinal : savedCommon[key]); });
         // 収入が共通設定になる前の旧データは、最後に選んでいたボタンの値を引き継ぐ
         INCOME_KEYS.forEach((key) => { common[key] = savedCommon[key] ?? savedPatterns[active]?.[key]; });
 
@@ -193,21 +201,33 @@ const init = () => {
     const isActive = ({ from, to }, month) => month >= from && month < to;
 
     // 1年ごとの残高 (万円)。livingは税引後・今の価値の生活費
-    const simulateBalances = (plan, annualRate, living) => {
+    // flowsを渡すと、1年ごとの収入・運用益・支出も記録する
+    const simulateBalances = (plan, annualRate, living, flows) => {
         const r = annualRate / 100 / 12;
         let balance = plan.assetMan;
         const balances = [balance];
+        let flow = { income: 0, returns: 0, spending: 0 };
 
         for (let month = 0; month < plan.periodMonths; month++) {
             const priceLevel = getPriceLevel(plan.inflation, month);
             const income = plan.incomes.reduce((sum, item) => sum + (isActive(item, month) ? item.amount * (item.indexed ? priceLevel : 1) : 0), 0);
-            const shortage = living * priceLevel - income;
+            // ローンの返済額は物価が上がっても変わらない
+            const payment = month < plan.loan.months ? plan.loan.amount : 0;
+            const shortage = living * priceLevel + payment - income;
+            flow.income += income;
+            flow.returns += balance * r;
+            flow.spending += living * priceLevel + payment;
             // 税金は資産を取り崩す分だけにかかる。収入が余る月は差額をそのまま資産に加える
             balance = balance * (1 + r) - (shortage > 0 ? shortage / (1 - plan.taxRate) : shortage);
             plan.expenses.forEach(({ at, amount }) => {
-                if (month + 1 === at) balance -= amount;
+                if (month + 1 !== at) return;
+                balance -= amount;
+                flow.spending += amount;
             });
-            if ((month + 1) % 12 === 0) balances.push(balance);
+            if ((month + 1) % 12 !== 0) continue;
+            balances.push(balance);
+            flows?.push(flow);
+            flow = { income: 0, returns: 0, spending: 0 };
         }
         return balances;
     };
@@ -238,6 +258,12 @@ const init = () => {
         const now = new Date();
         const months = (getBirthYear(common.birthdate) + age - now.getFullYear()) * 12 + 12 - now.getMonth();
         return clamp(months - startMonth, 0, periodMonths);
+    };
+
+    const getMonthsUntilLoanEnd = (startMonth, periodMonths) => {
+        const now = new Date();
+        const months = (LOAN_END.year - now.getFullYear()) * 12 + LOAN_END.month - now.getMonth() - startMonth;
+        return clamp(months, 0, periodMonths);
     };
 
     // 収入は開始月から、バイトは収入終了の翌月から、それぞれ指定年齢になる年の12月まで
@@ -276,7 +302,10 @@ const init = () => {
 
         const startLine = startMonth === null ? '' : `\n・開始: ${baseAge}歳 (${formatStartMonth(startMonth)}から)。資産と生活費はこの時点の金額`;
         const regularLines = regulars
-            .map(({ name, amount }) => `\n・定期支出: ${name.trim() || '定期支出'} ${amount.toLocaleString()}万円/年`).join('');
+            .map(({ name, amount }) => `\n・年定期支出: ${name.trim() || '年定期支出'} ${amount.toLocaleString()}万円/年`).join('');
+
+        const { loan } = plan;
+        const loanLine = loan.months ? `\n・住宅ローン: ${loan.amount}万円/月 (${LOAN_END.year}年${LOAN_END.month}月まで、${loan.months}ヶ月。物価が上がっても同じ額)` : '';
 
         return `【毎月生活費(${formatRate(rate)}) 計算詳細】
 ・資産: ${assetMan.toLocaleString()}万円
@@ -286,8 +315,8 @@ const init = () => {
 ・目標期間: ${periodMonths}ヶ月 (${baseAge}歳 → ${targetAge}歳)${startLine}
 ・最終残高: ${finalAmount.toLocaleString()}万円
 ・年利: ${rate}% (月利: ${(rate / 12).toFixed(3)}%)
-・物価上昇率: ${inflation}% (生活費・定期支出・年金が毎年上がる)
-・年金収入: ${pensionAmt}万円/月 (${startMonth === null ? '今' : '開始時点'}の価値。受給開始時の額は${(pensionAmt * getPriceLevel(inflation, pension.from)).toFixed(1)}万円、受給 ${pension.to - pension.from}ヶ月)${incomeLines}${expenseLines}${regularLines}
+・物価上昇率: ${inflation}% (生活費・年定期支出・年金が毎年上がる)
+・年金収入: ${pensionAmt}万円/月 (${startMonth === null ? '今' : '開始時点'}の価値。受給開始時の額は${(pensionAmt * getPriceLevel(inflation, pension.from)).toFixed(1)}万円、受給 ${pension.to - pension.from}ヶ月)${incomeLines}${expenseLines}${regularLines}${loanLine}
 ・年金と🐷🐼の収入は手取り額として扱い、税金を引かない
 
 [ 税率 ]
@@ -295,12 +324,12 @@ const init = () => {
 ・取り崩し額にかかる税率: ${((1 - ratioNisa) * 100).toFixed(2)}% × 20.315% = ${(taxRate * 100).toFixed(2)}%
 
 [ 計算方法 ]
-・毎月の取り崩し額 = (生活費 + 定期支出の月割り - 年金と🐷🐼の収入) ÷ (1 - ${(taxRate * 100).toFixed(2)}%)
+・毎月の取り崩し額 = (生活費 + 年定期支出の月割り + 返済中の住宅ローン - 年金と🐷🐼の収入) ÷ (1 - ${(taxRate * 100).toFixed(2)}%)
 ・収入が支出を上回る月は、差額を資産に加える
 ・${targetAge}歳の残高が最終残高になる生活費を逆算
 
 [ 結果 (${startMonth === null ? '今' : '開始時点'}の価値) ]
-・毎月使える合計: ${living.toFixed(2)}万円 - 定期支出の月割り: ${(living - net).toFixed(2)}万円
+・毎月使える合計: ${living.toFixed(2)}万円 - 年定期支出の月割り: ${(living - net).toFixed(2)}万円
 ・税引後 生活費: ${formatMan(net)}
 ・税引前 (収入がない月に生活費として取り崩す額): ${formatMan(gross)}
 ・${targetAge}歳時点で実際に使う額: ${formatMan(net * getPriceLevel(inflation, periodMonths - 1))}`;
@@ -336,7 +365,30 @@ const init = () => {
         return placed;
     };
 
-    const renderChart = (data, baseAge, targetAge, pensionAmt, incomes, expenses) => {
+    // 小数誤差で切り上がらないよう、先に0.01万円単位へ丸める
+    const ceilMan = (man) => Math.ceil(Math.round(man * 100) / 100);
+
+    const yearFlowLines = (flow) => {
+        const returns = ceilMan(flow.returns);
+        const income = ceilMan(flow.income) + returns;
+        const man = (value) => `${value.toLocaleString('ja-JP')}万円`;
+        const lines = [
+            `収入: ${man(income)} (月${man(ceilMan((flow.income + flow.returns) / 12))})`,
+            `<span class="up">(不労所得: +${man(returns)})</span>`,
+            `支出: ${man(ceilMan(flow.spending))} (月${man(ceilMan(flow.spending / 12))})`
+        ];
+        return `<div class="year-flow">${lines.map((line) => `<div>${line}</div>`).join('')}</div>`;
+    };
+
+    const yearDiffLine = (data, i) => {
+        if (i === 0) return '';
+        const diff = Math.round((data[i] - data[i - 1]) * 1000000) / 100;
+        const [sign, tone] = diff > 0 ? ['+ ', 'up'] : diff < 0 ? ['- ', 'down'] : ['', ''];
+        const amount = ceilMan(Math.abs(diff)).toLocaleString('ja-JP');
+        return `<div class="year-diff ${tone}">(前年比 ${sign}${amount}万円)</div>`;
+    };
+
+    const renderChart = (data, flows, baseAge, targetAge, pensionAmt, incomes, expenses, loan) => {
         const yMax = Math.ceil(Math.max(...data) * 2 - 0.001) / 2;
         // 出来事が集まる60歳までを広く見せるため、60歳以降は1年の幅を狭める
         const compressed = baseAge < 60 && targetAge > 60;
@@ -359,6 +411,13 @@ const init = () => {
             text: `❗${name} ${amount.toLocaleString()}万円`,
             color: EXPENSE_COLOR
         }));
+        // 返済が目標年齢より先まで続く場合は、完済を表示しない
+        if (loan.months > 0 && loan.months < (targetAge - baseAge) * 12) events.push({
+            age: LOAN_END.year - getBirthYear(common.birthdate),
+            x: baseAge + loan.months / 12,
+            text: '🏚️完',
+            color: LOAN_COLOR
+        });
         events.sort((a, b) => a.x - b.x);
         const balanceAt = (x) => {
             const i = Math.min(Math.floor(x - baseAge), data.length - 2);
@@ -449,7 +508,7 @@ const init = () => {
             },
             tooltip: {
                 custom: ({ dataPointIndex }) =>
-                    `<div class="chart-tip">${baseAge + dataPointIndex}歳　${data[dataPointIndex].toFixed(2)}億円</div>`
+                    `<div class="chart-tip">${baseAge + dataPointIndex}歳　${data[dataPointIndex].toFixed(2)}億円${yearDiffLine(data, dataPointIndex)}${dataPointIndex ? yearFlowLines(flows[dataPointIndex - 1]) : ''}</div>`
             }
         };
 
@@ -556,6 +615,9 @@ const init = () => {
         $('regulars').classList.toggle('excluded', off);
         $('regulars-rows').querySelectorAll('input, button').forEach((element) => { element.disabled = off; });
         if (off) $('regulars-add').disabled = true;
+
+        $('loan-on').checked = common.loanOn;
+        $('loan-input').disabled = !common.loanOn;
     };
 
     const render = () => {
@@ -575,10 +637,12 @@ const init = () => {
         }));
         const regulars = common.regularsOn ? common.regulars.filter(({ amount }) => amount !== null) : [];
         const regularTotal = regulars.reduce((sum, { amount }) => sum + amount, 0);
+        const loanEnd = getMonthsUntilLoanEnd(startMonth, periodMonths);
         const plan = {
+            loan: { amount: common.loan, months: common.loanOn ? loanEnd : 0 },
             assetMan: totalAssetMan,
             periodMonths,
-            finalAmount: common.final,
+            finalAmount: common.final * 1000,
             inflation: p.inflation,
             taxRate: Math.max(0, 1 - common.nisa / totalAssetMan) * TAX_RATE,
             incomes: [...incomes, { name: '年金', from: monthsPre60, to: periodMonths, amount: common.pension, indexed: true }],
@@ -599,9 +663,7 @@ const init = () => {
         });
         rateButtons.forEach((button, i) => {
             button.children[0].textContent = formatRate(results[i].rate);
-            const unit = document.createElement('small');
-            unit.textContent = '万円';
-            button.children[1].replaceChildren(formatMan(results[i].net).replace('万円', ''), unit);
+            button.children[1].textContent = formatMan(results[i].net).replace('万円', '');
             button.setAttribute('aria-pressed', i === rateIndex);
         });
 
@@ -614,10 +676,11 @@ const init = () => {
         $('period-unit-span').textContent = `歳 (残${periodYears}年)`;
         $('log-content').textContent = generateLog(plan, selected, regulars, baseAge, p.start.on ? startMonth : null);
 
-        const balances = simulateBalances(plan, selected.rate, selected.living).map((balance) => balance / 10000);
+        const flows = [];
+        const balances = simulateBalances(plan, selected.rate, selected.living, flows).map((balance) => balance / 10000);
         $('head-warning').hidden = selected.net >= 1 && balances.every((balance) => balance >= 0);
         const data = balances.map((balance) => Math.max(0, balance));
-        renderChart(data, baseAge, baseAge + periodYears, common.pension, incomes, expenses);
+        renderChart(data, flows, baseAge, baseAge + periodYears, common.pension, incomes, expenses, plan.loan);
         renderStart(startMonth);
         renderIncomes(startMonth);
         renderExpenses();
@@ -726,6 +789,7 @@ const init = () => {
     });
 
     $('regulars-on').addEventListener('change', (e) => update('regularsOn', e.target.checked));
+    $('loan-on').addEventListener('change', (e) => update('loanOn', e.target.checked));
 
     $('birthdate-input').addEventListener('change', (e) => {
         if (!isValidBirthdate(e.target.value)) return;

@@ -149,11 +149,6 @@ input:focus-visible {
     font-variant-numeric: tabular-nums;
 }
 
-/* 桁数が増えても1行に収まるよう、単位は数字より小さくする */
-.rates b small {
-    font-size: calc(1em - 4px);
-}
-
 .rates button[aria-pressed="true"] {
     border-top-color: var(--orange);
 }
@@ -189,6 +184,25 @@ input:focus-visible {
     font-size: 14px;
     font-weight: 600;
     color: var(--text);
+}
+
+.chart-tip .year-diff,
+.chart-tip .year-flow {
+    font-size: 11px;
+}
+
+.chart-tip .year-flow {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px dashed var(--muted);
+}
+
+.chart-tip .up {
+    color: var(--blue);
+}
+
+.chart-tip .down {
+    color: var(--red);
 }
 
 /* 下部ボタン */

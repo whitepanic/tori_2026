@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>資産運用シミュレーション v3</title>
     <!-- 端末に古いCSSが残らないよう、style.cssの変更時はvも更新する -->
-    <link rel="stylesheet" href="style.css?v=20261215-5">
+    <link rel="stylesheet" href="style.css?v=20261220-8">
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@8.10.1"></script>
 </head>
 
@@ -25,6 +25,7 @@
         </div>
 
         <div class="rates" id="rates" role="group" aria-label="利回り">
+            <button type="button"><span></span><b></b></button>
             <button type="button"><span></span><b></b></button>
             <button type="button"><span></span><b></b></button>
             <button type="button"><span></span><b></b></button>
@@ -125,11 +126,18 @@
                 </div>
                 <div class="field" id="regulars">
                     <div class="field-head">
-                        <label class="fire-toggle"><input type="checkbox" id="regulars-on" checked>定期支出</label>
+                        <label class="fire-toggle"><input type="checkbox" id="regulars-on">年定期支出</label>
                         <span class="expense-note" id="regulars-total"></span>
-                        <button type="button" class="round-btn" id="regulars-add" aria-label="定期支出を追加">＋</button>
+                        <button type="button" class="round-btn" id="regulars-add" aria-label="年定期支出を追加">＋</button>
                     </div>
                     <div id="regulars-rows"></div>
+                </div>
+                <div class="field">
+                    <div class="field-head">
+                        <label class="fire-toggle"><input type="checkbox" id="loan-on" checked>住宅ローン</label>
+                        <span class="expense-note">2052年2月まで</span>
+                        <div class="field-value">月<input type="text" inputmode="numeric" id="loan-input" maxlength="2" value="15" aria-label="住宅ローンの月額"><span>万円</span></div>
+                    </div>
                 </div>
                 <div class="field">
                     <div class="field-head">
@@ -144,10 +152,11 @@
                     <div class="field-head">
                         <label for="final-input">最終残高</label>
                         <div class="field-value">
-                            <input type="text" inputmode="numeric" id="final-input" maxlength="4" value="3000">
-                            <span>万円</span>
+                            <input type="text" inputmode="numeric" id="final-input" maxlength="2" value="3">
+                            <span>千万円</span>
                         </div>
                     </div>
+                    <input type="range" id="final-slider" aria-label="最終残高" min="3" max="20" step="1" value="3">
                 </div>
                 <div class="field">
                     <div class="field-head">
