@@ -359,8 +359,11 @@ input:focus-visible {
     outline-offset: 2px;
 }
 
+/* 年利の影(.excludedの6px)と同じ幅まで広げる */
 .detail-box {
-    padding: 12px 8px;
+    margin-right: -6px;
+    margin-left: -6px;
+    padding: 12px 14px;
     border: 1px solid var(--line);
     border-radius: 14px;
 }
@@ -375,7 +378,7 @@ input:focus-visible {
 
 .detail-row {
     display: grid;
-    grid-template-columns: auto 34px minmax(0, 1fr) auto;
+    grid-template-columns: 34px 78px minmax(0, 1fr) 78px;
     align-items: center;
     gap: 2px;
     font-size: 14px;
@@ -399,12 +402,12 @@ input:focus-visible {
 }
 
 .detail-head .dhead-amount {
-    padding-right: 6px;
     text-align: right;
 }
 
 .detail-head .dhead-yield {
-    justify-self: center;
+    justify-self: stretch;
+    text-align: center;
     color: var(--red);
 }
 
@@ -418,6 +421,7 @@ input:focus-visible {
 .stepper {
     display: inline-flex;
     align-items: center;
+    width: 78px;
     font-size: 12px;
     font-weight: 400;
     color: var(--muted);
@@ -458,6 +462,10 @@ input:focus-visible {
 }
 
 /* 現金の割合は、上の行のstepperと数字と%の位置をそろえる */
+.detail-ghost {
+    visibility: hidden;
+}
+
 .detail-cash i {
     width: 20px;
 }
