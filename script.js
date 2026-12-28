@@ -760,7 +760,7 @@ const init = () => {
             // 合計が100%に達したら、割合の「+」は押せない
             row.querySelector('[data-field="ratio"] [data-step="1"]').disabled = getCashRatio(detail) <= 0 || detail[key].ratio >= DETAIL_MAX;
         });
-        $('detail-cash-ratio').textContent = `${getCashRatio(detail)}%`;
+        $('detail-cash-ratio').textContent = getCashRatio(detail);
         $('detail-cash-amount').textContent = man(getCashRatio(detail));
     };
 
