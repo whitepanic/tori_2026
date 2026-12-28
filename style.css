@@ -416,7 +416,7 @@ input:focus-visible {
 
 .detail-row {
     display: grid;
-    grid-template-columns: 34px 78px minmax(0, 1fr) 78px;
+    grid-template-columns: 38px 78px minmax(0, 1fr) 78px;
     align-items: center;
     gap: 2px;
     font-size: 14px;
@@ -495,11 +495,68 @@ input:focus-visible {
 
 /* 年利は赤系の文字にする */
 .stepper[data-field="yield"],
-.stepper[data-field="yield"] input {
+.stepper[data-field="yield"] input,
+.stepper[data-extra-yield],
+.stepper[data-extra-yield] input {
     color: var(--red);
 }
 
 /* 現金の割合は、上の行のstepperと数字と%の位置をそろえる */
+.detail-extra {
+    grid-template-columns: 38px 30px minmax(0, 1fr) 78px;
+}
+
+.detail-extra .detail-label {
+    white-space: nowrap;
+}
+
+.detail-extra .round-btn {
+    justify-self: start;
+    width: 26px;
+    height: 26px;
+    margin-left: 2px;
+    font-size: 15px;
+}
+
+.extra-amount {
+    display: flex;
+    align-items: center;
+    justify-self: end;
+    gap: 2px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.extra-amount input {
+    width: 56px;
+    padding: 4px 4px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--bg);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    text-align: right;
+}
+
+.detail-add {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 10px;
+}
+
+.detail-add .round-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+}
+
+#detail-extras .detail-row {
+    margin-top: 10px;
+}
+
 .detail-ghost {
     visibility: hidden;
 }
