@@ -199,6 +199,7 @@ const init = () => {
             birthdate: isValidBirthdate(savedCommon.birthdate) ? savedCommon.birthdate : DEFAULT_BIRTHDATE,
             expenses: savedCommon.expenses,
             regulars: savedCommon.regulars,
+            expensesOn: savedCommon.expensesOn !== false,
             regularsOn: savedCommon.regularsOn === true,
             loanOn: savedCommon.loanOn !== false
         };
@@ -625,6 +626,8 @@ const init = () => {
                 text = `${from}〜${endYear(key)}年12月`;
             }
             $(`${key}-range`).textContent = text;
+            // 1行表示のため期間は文字では出さず、長押し・ホバーで見られるようにする
+            $(key).title = text;
         });
     };
 
@@ -658,13 +661,16 @@ const init = () => {
             $(`${key}-add`).disabled = list.length >= EXPENSE_MAX_ROWS;
         });
 
-        const off = !common.regularsOn;
         const total = common.regulars.reduce((sum, { amount }) => sum + (amount ?? 0), 0);
         $('regulars-total').textContent = `合計 ${total.toLocaleString()}万円/年`;
-        $('regulars-on').checked = !off;
-        $('regulars').classList.toggle('excluded', off);
-        $('regulars-rows').querySelectorAll('input, button').forEach((element) => { element.disabled = off; });
-        if (off) $('regulars-add').disabled = true;
+        // チェックを外した支出は計算に含めず、入力もできなくする
+        [['expenses', 'expensesOn'], ['regulars', 'regularsOn']].forEach(([key, flag]) => {
+            const off = !common[flag];
+            $(`${key}-on`).checked = !off;
+            $(key).classList.toggle('excluded', off);
+            $(`${key}-rows`).querySelectorAll('input, button').forEach((element) => { element.disabled = off; });
+            if (off) $(`${key}-add`).disabled = true;
+        });
 
         $('loan-on').checked = common.loanOn;
         $('loan-input').disabled = !common.loanOn;
@@ -680,7 +686,7 @@ const init = () => {
         const monthsPre60 = Math.max(0, (60 - baseAge) * 12);
 
         const incomes = getIncomes(startMonth, periodMonths);
-        const expenses = common.expenses.filter(({ age, amount }) => age !== null && amount !== null && !isBeforeStart(p, age)).map((expense) => ({
+        const expenses = (common.expensesOn ? common.expenses : []).filter(({ age, amount }) => age !== null && amount !== null && !isBeforeStart(p, age)).map((expense) => ({
             ...expense,
             name: expense.name.trim() || '特別支出',
             at: getMonthsUntil(expense.age, startMonth, periodMonths)
@@ -904,6 +910,7 @@ const init = () => {
         target.value = current().detail[target.closest('[data-key]').dataset.key][target.dataset.field];
     });
 
+    $('expenses-on').addEventListener('change', (e) => update('expensesOn', e.target.checked));
     $('regulars-on').addEventListener('change', (e) => update('regularsOn', e.target.checked));
     $('loan-on').addEventListener('change', (e) => update('loanOn', e.target.checked));
 

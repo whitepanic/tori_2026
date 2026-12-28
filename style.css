@@ -360,7 +360,8 @@ input:focus-visible {
 }
 
 /* 年利の影(.excludedの6px)と同じ幅まで広げる */
-.detail-box {
+.detail-box,
+.group-box {
     margin-right: -6px;
     margin-left: -6px;
     padding: 12px 14px;
@@ -370,6 +371,39 @@ input:focus-visible {
 
 .detail-rows {
     margin-top: 12px;
+}
+
+.group-title {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.group-box .fire+.fire {
+    margin-top: 4px;
+}
+
+.group-box .fire:first-of-type {
+    margin-top: 4px;
+}
+
+.income-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.income-line .fire-toggle {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.income-line .field-value input {
+    width: 44px;
+}
+
+.fire-range[hidden] {
+    display: none;
 }
 
 .detail-rows[hidden] {
@@ -671,7 +705,11 @@ input[type="range"]::-webkit-slider-thumb {
     box-shadow: 0 0 0 6px var(--track);
 }
 
-.excluded input:not(#regulars-on) {
+.group-box.excluded {
+    box-shadow: none;
+}
+
+.excluded input:not(#regulars-on):not(#expenses-on) {
     opacity: 0.45;
 }
 
