@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>資産運用シミュレーション v4</title>
     <!-- 端末に古いCSSが残らないよう、style.cssの変更時はvも更新する -->
-    <link rel="stylesheet" href="style.css?v=20261229-8">
+    <link rel="stylesheet" href="style.css?v=20261229-9">
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@8.10.1"></script>
 </head>
 
@@ -112,55 +112,49 @@
                     <span class="fire-range" id="start-range"></span>
                 </fieldset>
                 <p class="common-divider"><span>(以下より共通設定)</span></p>
-                <fieldset class="field fire" id="fire1" aria-label="🐷メイン">
+                <div class="field group-box" id="incomes">
+                    <div class="group-title">収入</div>
+                    <fieldset class="field fire" id="fire1" aria-label="🐷メイン">
+                        <div class="income-line">
+                            <label class="fire-toggle"><input type="checkbox" id="fire1-on">🐷メイン</label>
+                            <label class="field-value"><input type="text" inputmode="numeric" id="fire1-age" maxlength="2" value="46" aria-label="🐷メインの年齢">歳</label>
+                            <label class="field-value">月<input type="text" inputmode="numeric" id="fire1-income" maxlength="2" value="60" aria-label="🐷メインの月収入">万円</label>
+                        </div>
+                        <span class="fire-range" id="fire1-range" hidden></span>
+                    </fieldset>
+                    <fieldset class="field fire" id="fire2" aria-label="🐷バイト">
+                        <div class="income-line">
+                            <label class="fire-toggle"><input type="checkbox" id="fire2-on">🐷バイト</label>
+                            <label class="field-value"><input type="text" inputmode="numeric" id="fire2-age" maxlength="2" value="55" aria-label="🐷バイトの年齢">歳</label>
+                            <label class="field-value">月<input type="text" inputmode="numeric" id="fire2-income" maxlength="2" value="10" aria-label="🐷バイトの月収入">万円</label>
+                        </div>
+                        <span class="fire-range" id="fire2-range" hidden></span>
+                    </fieldset>
+                    <fieldset class="field fire" id="panda1" aria-label="🐼メイン">
+                        <div class="income-line">
+                            <label class="fire-toggle"><input type="checkbox" id="panda1-on">🐼メイン</label>
+                            <label class="field-value"><input type="text" inputmode="numeric" id="panda1-age" maxlength="2" value="49" aria-label="🐼メインの年齢">歳</label>
+                            <label class="field-value">月<input type="text" inputmode="numeric" id="panda1-income" maxlength="2" value="30" aria-label="🐼メインの月収入">万円</label>
+                        </div>
+                        <span class="fire-range" id="panda1-range" hidden></span>
+                    </fieldset>
+                    <fieldset class="field fire" id="panda2" aria-label="🐼バイト">
+                        <div class="income-line">
+                            <label class="fire-toggle"><input type="checkbox" id="panda2-on">🐼バイト</label>
+                            <label class="field-value"><input type="text" inputmode="numeric" id="panda2-age" maxlength="2" value="55" aria-label="🐼バイトの年齢">歳</label>
+                            <label class="field-value">月<input type="text" inputmode="numeric" id="panda2-income" maxlength="2" value="10" aria-label="🐼バイトの月収入">万円</label>
+                        </div>
+                        <span class="fire-range" id="panda2-range" hidden></span>
+                    </fieldset>
+                </div>
+                <div class="field group-box" id="expenses">
                     <div class="field-head">
-                        <label class="fire-toggle"><input type="checkbox" id="fire1-on">🐷メイン</label>
-                        <span class="fire-range" id="fire1-range"></span>
-                    </div>
-                    <div class="fire-inputs">
-                        <label class="field-value">年齢<input type="text" inputmode="numeric" id="fire1-age" maxlength="2" value="46">歳</label>
-                        <label class="field-value">月収入<input type="text" inputmode="numeric" id="fire1-income" maxlength="2" value="60">万円</label>
-                    </div>
-                </fieldset>
-                <fieldset class="field fire" id="fire2" aria-label="🐷バイト">
-                    <div class="field-head">
-                        <label class="fire-toggle"><input type="checkbox" id="fire2-on">🐷バイト</label>
-                        <span class="fire-range" id="fire2-range"></span>
-                    </div>
-                    <div class="fire-inputs">
-                        <label class="field-value">年齢<input type="text" inputmode="numeric" id="fire2-age" maxlength="2" value="55">歳</label>
-                        <label class="field-value">月収入<input type="text" inputmode="numeric" id="fire2-income" maxlength="2" value="10">万円</label>
-                    </div>
-                </fieldset>
-                <fieldset class="field fire" id="panda1" aria-label="🐼メイン">
-                    <div class="field-head">
-                        <label class="fire-toggle"><input type="checkbox" id="panda1-on">🐼メイン</label>
-                        <span class="fire-range" id="panda1-range"></span>
-                    </div>
-                    <div class="fire-inputs">
-                        <label class="field-value">年齢<input type="text" inputmode="numeric" id="panda1-age" maxlength="2" value="49">歳</label>
-                        <label class="field-value">月収入<input type="text" inputmode="numeric" id="panda1-income" maxlength="2" value="30">万円</label>
-                    </div>
-                </fieldset>
-                <fieldset class="field fire" id="panda2" aria-label="🐼バイト">
-                    <div class="field-head">
-                        <label class="fire-toggle"><input type="checkbox" id="panda2-on">🐼バイト</label>
-                        <span class="fire-range" id="panda2-range"></span>
-                    </div>
-                    <div class="fire-inputs">
-                        <label class="field-value">年齢<input type="text" inputmode="numeric" id="panda2-age" maxlength="2" value="55">歳</label>
-                        <label class="field-value">月収入<input type="text" inputmode="numeric" id="panda2-income" maxlength="2" value="10">万円</label>
-                    </div>
-                </fieldset>
-                <div class="field">
-                    <div class="field-head">
-                        <span>特別支出</span>
-                        <span class="expense-note">その年齢になる年の12月に支出</span>
+                        <label class="fire-toggle"><input type="checkbox" id="expenses-on" checked>特別支出</label>
                         <button type="button" class="round-btn" id="expenses-add" aria-label="特別支出を追加">＋</button>
                     </div>
                     <div id="expenses-rows"></div>
                 </div>
-                <div class="field" id="regulars">
+                <div class="field group-box" id="regulars">
                     <div class="field-head">
                         <label class="fire-toggle"><input type="checkbox" id="regulars-on">年定期支出</label>
                         <span class="expense-note" id="regulars-total"></span>
