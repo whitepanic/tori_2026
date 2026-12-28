@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>資産運用シミュレーション v4</title>
     <!-- 端末に古いCSSが残らないよう、style.cssの変更時はvも更新する -->
-    <link rel="stylesheet" href="style.css?v=20261229-4">
+    <link rel="stylesheet" href="style.css?v=20261229-7">
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@8.10.1"></script>
 </head>
 
@@ -71,28 +71,28 @@
                             <span class="dhead-yield">年利</span>
                         </div>
                         <div class="detail-row" data-key="toushin">
-                            <div class="stepper" data-field="ratio"><button type="button" data-step="-1" aria-label="投信の割合を1下げる">−</button><input type="text" inputmode="numeric" maxlength="2" data-field="ratio" aria-label="投信の割合"><span>%</span><button type="button" data-step="1" aria-label="投信の割合を1上げる">＋</button></div>
                             <span class="detail-label">投信</span>
+                            <div class="stepper" data-field="ratio"><button type="button" data-step="-1" aria-label="投信の割合を1下げる">−</button><input type="text" inputmode="numeric" maxlength="2" data-field="ratio" aria-label="投信の割合"><span>%</span><button type="button" data-step="1" aria-label="投信の割合を1上げる">＋</button></div>
                             <span class="detail-amount"></span>
                             <div class="stepper" data-field="yield"><button type="button" data-step="-1" aria-label="投信の年利を1下げる">−</button><input type="text" inputmode="numeric" maxlength="2" data-field="yield" aria-label="投信の年利"><span>%</span><button type="button" data-step="1" aria-label="投信の年利を1上げる">＋</button></div>
                         </div>
-                        <div class="detail-row" data-key="panda">
-                            <div class="stepper" data-field="ratio"><button type="button" data-step="-1" aria-label="🐼株の割合を1下げる">−</button><input type="text" inputmode="numeric" maxlength="2" data-field="ratio" aria-label="🐼株の割合"><span>%</span><button type="button" data-step="1" aria-label="🐼株の割合を1上げる">＋</button></div>
-                            <span class="detail-label">🐼株</span>
-                            <span class="detail-amount"></span>
-                            <div class="stepper" data-field="yield"><button type="button" data-step="-1" aria-label="🐼株の年利を1下げる">−</button><input type="text" inputmode="numeric" maxlength="2" data-field="yield" aria-label="🐼株の年利"><span>%</span><button type="button" data-step="1" aria-label="🐼株の年利を1上げる">＋</button></div>
-                        </div>
                         <div class="detail-row" data-key="pig">
-                            <div class="stepper" data-field="ratio"><button type="button" data-step="-1" aria-label="🐷株の割合を1下げる">−</button><input type="text" inputmode="numeric" maxlength="2" data-field="ratio" aria-label="🐷株の割合"><span>%</span><button type="button" data-step="1" aria-label="🐷株の割合を1上げる">＋</button></div>
                             <span class="detail-label">🐷株</span>
+                            <div class="stepper" data-field="ratio"><button type="button" data-step="-1" aria-label="🐷株の割合を1下げる">−</button><input type="text" inputmode="numeric" maxlength="2" data-field="ratio" aria-label="🐷株の割合"><span>%</span><button type="button" data-step="1" aria-label="🐷株の割合を1上げる">＋</button></div>
                             <span class="detail-amount"></span>
                             <div class="stepper" data-field="yield"><button type="button" data-step="-1" aria-label="🐷株の年利を1下げる">−</button><input type="text" inputmode="numeric" maxlength="2" data-field="yield" aria-label="🐷株の年利"><span>%</span><button type="button" data-step="1" aria-label="🐷株の年利を1上げる">＋</button></div>
                         </div>
+                        <div class="detail-row" data-key="panda">
+                            <span class="detail-label">🐼株</span>
+                            <div class="stepper" data-field="ratio"><button type="button" data-step="-1" aria-label="🐼株の割合を1下げる">−</button><input type="text" inputmode="numeric" maxlength="2" data-field="ratio" aria-label="🐼株の割合"><span>%</span><button type="button" data-step="1" aria-label="🐼株の割合を1上げる">＋</button></div>
+                            <span class="detail-amount"></span>
+                            <div class="stepper" data-field="yield"><button type="button" data-step="-1" aria-label="🐼株の年利を1下げる">−</button><input type="text" inputmode="numeric" maxlength="2" data-field="yield" aria-label="🐼株の年利"><span>%</span><button type="button" data-step="1" aria-label="🐼株の年利を1上げる">＋</button></div>
+                        </div>
                         <div class="detail-row">
-                            <span class="stepper detail-cash"><i></i><b id="detail-cash-ratio"></b><span>%</span><i></i></span>
                             <span class="detail-label">現金</span>
+                            <span class="stepper detail-cash"><i></i><b id="detail-cash-ratio"></b><span>%</span><i></i></span>
                             <span class="detail-amount" id="detail-cash-amount"></span>
-                            <span></span>
+                            <span class="stepper detail-cash detail-ghost" aria-hidden="true"><i></i><b></b><span>%</span><i></i></span>
                         </div>
                     </div>
                 </div>

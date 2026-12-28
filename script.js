@@ -11,8 +11,8 @@ const init = () => {
     // 詳細設定の内訳。割合の初期値の残りは現金
     const DETAIL_ASSETS = {
         toushin: { label: '投信', ratio: 60, yield: null },
-        panda: { label: '🐼株', ratio: 11, yield: null },
-        pig: { label: '🐷株', ratio: 22, yield: 10 }
+        pig: { label: '🐷株', ratio: 22, yield: 10 },
+        panda: { label: '🐼株', ratio: 11, yield: null }
     };
     const DETAIL_KEYS = Object.keys(DETAIL_ASSETS);
     const DETAIL_MAX = 99;
@@ -875,8 +875,8 @@ const init = () => {
 
     $('detail-on').addEventListener('change', (e) => updateDetail((detail) => {
         detail.on = e.target.checked;
-        // 年利の初期値は、初めてONにした時の年利
-        if (detail.on && detail.toushin.yield === null) {
+        // ONにするたびに、投信と🐼株の年利を今の年利に合わせる (🐷株は変えない)
+        if (detail.on) {
             const base = toDetailNumber(current().yield, 0);
             detail.toushin.yield = base;
             detail.panda.yield = base;
