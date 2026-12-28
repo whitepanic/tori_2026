@@ -18,12 +18,15 @@ const init = () => {
     const DETAIL_MAX = 99;
     const EXTRA_MAX_ROWS = 5;
     const EXTRA_AMOUNT_MAX = 9999;
+    const EXTRA_NAME_LENGTH = 6;
+    // 名前が空の追加の資産は「追加{n}」と表示する
+    const getExtraName = (extra, index) => extra.name || `追加${index + 1}`;
     const DEFAULT_BIRTHDATE = '1982-07-28';
     const DEFAULT_ASSETS = [1.2, 1.5, 2.0];
     const LIMITS = {
         asset: { min: 1, max: 3, init: 1.5 },
         period: { min: 80, max: 99, init: 80 },
-        final: { min: 3, max: 20, init: 3 }, // 千万円
+        final: { min: 0.3, max: 2, init: 0.3 }, // 億円
         yield: { min: 0, max: 9.9, init: 5 },
         inflation: { min: 0, max: 9.9, init: 2 },
         pension: { min: 20, max: 99, init: 20 },
@@ -91,7 +94,8 @@ const init = () => {
         const num = parseFloat(value);
         if (!Number.isFinite(num)) return fallback;
         let rounded = num;
-        if (['final', 'loan'].includes(key)) rounded = Math.round(num);
+        if (key === 'loan') rounded = Math.round(num);
+        if (key === 'final') rounded = Math.round(num * 10) / 10;
         if (key === 'period') rounded = Math.trunc(num);
         if (key === 'asset') rounded = Math.round(num * 100) / 100;
         if (['yield', 'inflation'].includes(key)) rounded = Math.round(num * 10) / 10;
@@ -158,6 +162,7 @@ const init = () => {
         detail.extras = (Array.isArray(source.extras) ? source.extras : []).slice(0, EXTRA_MAX_ROWS).map((extra) => {
             const amount = parseFloat(extra?.amount);
             return {
+                name: String(extra?.name ?? '').trim().slice(0, EXTRA_NAME_LENGTH),
                 amount: Number.isFinite(amount) ? clamp(Math.round(amount), 0, EXTRA_AMOUNT_MAX) : 0,
                 yield: toDetailNumber(extra?.yield, 0)
             };
@@ -213,8 +218,8 @@ const init = () => {
             regularsOn: savedCommon.regularsOn === true,
             loanOn: savedCommon.loanOn !== false
         };
-        // 最終残高を万円で保存していた旧データは千万円に直す
-        const savedFinal = savedCommon.final >= 1000 ? savedCommon.final / 1000 : savedCommon.final;
+        // 最終残高は、万円(v3)や千万円で保存された旧データを億円に直す
+        const savedFinal = savedCommon.final >= 1000 ? savedCommon.final / 10000 : savedCommon.final > LIMITS.final.max ? savedCommon.final / 10 : savedCommon.final;
         // 物価が共通設定になる前の旧データは、最後に選んでいたボタンの値を引き継ぐ
         const savedInflation = savedCommon.inflation ?? savedPatterns[active]?.inflation;
         const savedValues = { ...savedCommon, final: savedFinal, inflation: savedInflation };
@@ -365,7 +370,7 @@ const init = () => {
         const { nisa: nisaMan, pension: pensionAmt, period: targetAge } = common;
         const detailLines = detail.on ? '\n' + [...DETAIL_KEYS.map((key) => `・${DETAIL_ASSETS[key].label}: ${detail[key].ratio}% (${Math.floor(baseMan * detail[key].ratio / 100).toLocaleString()}万円)、年利${detail[key].yield}%`),
             `・現金: ${getCashRatio(detail)}% (${Math.floor(baseMan * getCashRatio(detail) / 100).toLocaleString()}万円)、年利なし`,
-            ...detail.extras.map(({ amount, yield: rate }, i) => `・追加${i + 1}: ${amount.toLocaleString()}万円 (資産に加算)、年利${rate}%`)].join('\n') : '';
+            ...detail.extras.map((extra, i) => `・${getExtraName(extra, i)}: ${extra.amount.toLocaleString()}万円 (資産に加算)、年利${extra.yield}%`)].join('\n') : '';
         const pension = plan.incomes.find(({ name }) => name === '年金');
         const incomeLines = plan.incomes.filter((item) => item !== pension)
             .map(({ name, from, to, amount, age }) => `\n・${name}: ${amount}万円/月 (${age}歳になる年の12月まで、${to - from}ヶ月)`).join('');
@@ -614,7 +619,9 @@ const init = () => {
         const input = $('start-age');
         $('start').classList.toggle('off', !start.on);
         $('start-on').checked = start.on;
-        $('start-range').textContent = start.on ? `${formatStartMonth(startMonth)}から` : '';
+        // 開始年の横に1行で出すため、短い表記にする
+        const startDate = new Date(new Date().getFullYear(), new Date().getMonth() + startMonth, 1);
+        $('start-range').textContent = start.on ? `${startDate.getFullYear()}/${startDate.getMonth() + 1}から` : '';
         input.disabled = !start.on;
         if (input !== document.activeElement) input.value = start.age;
     };
@@ -724,7 +731,7 @@ const init = () => {
             assetMan: totalAssetMan,
             baseMan: allocation.baseMan,
             periodMonths,
-            finalAmount: common.final * 1000,
+            finalAmount: common.final * 10000,
             inflation: common.inflation,
             taxableRatio,
             taxRate: taxableRatio * TAX_RATE,
@@ -780,7 +787,7 @@ const init = () => {
         const name = `追加${index + 1}`;
         row.innerHTML = `
             <button type="button" class="round-btn" data-remove aria-label="${name}を削除">−</button>
-            <span class="detail-label">${name}</span>
+            <input type="text" class="extra-name" maxlength="${EXTRA_NAME_LENGTH}" data-extra="name" aria-label="${name}の名前">
             <label class="extra-amount"><input type="text" inputmode="numeric" maxlength="4" data-extra="amount" aria-label="${name}の資産額">万円</label>
             <div class="stepper" data-extra-yield><button type="button" data-step="-1" aria-label="${name}の年利を1下げる">−</button><input type="text" inputmode="numeric" maxlength="2" data-extra="yield" aria-label="${name}の年利"><span>%</span><button type="button" data-step="1" aria-label="${name}の年利を1上げる">＋</button></div>`;
         return row;
@@ -793,7 +800,8 @@ const init = () => {
         }
         container.querySelectorAll('input').forEach((input) => {
             if (input === document.activeElement) return;
-            input.value = detail.extras[input.closest('.detail-extra').dataset.index][input.dataset.extra];
+            const index = Number(input.closest('.detail-extra').dataset.index);
+            input.value = input.dataset.extra === 'name' ? getExtraName(detail.extras[index], index) : detail.extras[index][input.dataset.extra];
         });
         $('detail-extra-add').disabled = detail.extras.length >= EXTRA_MAX_ROWS;
     };
@@ -967,12 +975,18 @@ const init = () => {
     $('expenses-on').addEventListener('change', (e) => update('expensesOn', e.target.checked));
     // 追加の資産
     const setExtra = (index, field, value) => updateDetail((detail) => {
+        if (field === 'name') {
+            const name = String(value).trim().slice(0, EXTRA_NAME_LENGTH);
+            // 初期の名前に戻した場合は、名前なしとして番号に従わせる
+            detail.extras[index].name = name === `追加${index + 1}` ? '' : name;
+            return;
+        }
         const max = field === 'amount' ? EXTRA_AMOUNT_MAX : DETAIL_MAX;
         const num = parseFloat(value);
         if (Number.isFinite(num)) detail.extras[index][field] = clamp(Math.round(num), 0, max);
     });
     $('detail-extra-add').addEventListener('click', () => updateDetail((detail) => {
-        if (detail.extras.length < EXTRA_MAX_ROWS) detail.extras.push({ amount: 0, yield: 0 });
+        if (detail.extras.length < EXTRA_MAX_ROWS) detail.extras.push({ name: '', amount: 0, yield: 0 });
     }));
     $('detail-extras').addEventListener('click', ({ target }) => {
         const row = target.closest('.detail-extra');
@@ -989,7 +1003,8 @@ const init = () => {
         const row = target.closest('.detail-extra');
         if (!row || !target.matches('input')) return;
         setExtra(Number(row.dataset.index), target.dataset.extra, target.value);
-        target.value = current().detail.extras[row.dataset.index][target.dataset.extra];
+        const extra = current().detail.extras[row.dataset.index];
+        target.value = target.dataset.extra === 'name' ? getExtraName(extra, Number(row.dataset.index)) : extra[target.dataset.extra];
     });
 
     $('regulars-on').addEventListener('change', (e) => update('regularsOn', e.target.checked));

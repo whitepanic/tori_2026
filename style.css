@@ -503,11 +503,20 @@ input:focus-visible {
 
 /* 現金の割合は、上の行のstepperと数字と%の位置をそろえる */
 .detail-extra {
-    grid-template-columns: 26px 38px minmax(0, 1fr) 78px;
+    grid-template-columns: 24px minmax(0, 1fr) auto 78px;
 }
 
-.detail-extra .detail-label {
-    white-space: nowrap;
+.extra-name {
+    width: 100%;
+    min-width: 0;
+    padding: 4px 6px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--bg);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
 }
 
 .detail-extra .round-btn {
@@ -749,8 +758,8 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 #start .fire-range {
-    display: block;
-    margin-top: 4px;
+    margin-right: auto;
+    white-space: nowrap;
 }
 
 .fire-inputs {
