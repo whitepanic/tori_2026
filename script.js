@@ -1,11 +1,21 @@
 const init = () => {
-    const KEY = 'sim3_settings';
+    const KEY = 'sim4_settings';
+    // v4を初めて開いた時だけ、v3の保存内容を引き継ぐ
+    const V3_KEY = 'sim3_settings';
     const TAX_RATE = 0.20315;
     const EXPENSE_COLOR = '#c62828';
     // グラフで60歳以降の1年に割り当てる幅 (60歳までを1とする)
     const SENIOR_YEAR_WIDTH = 0.3;
     const AGE_LABEL_WIDTH = 29;
     const RATE_STEPS = [0, 1, 2, 3];
+    // 詳細設定の内訳。割合の初期値の残りは現金
+    const DETAIL_ASSETS = {
+        toushin: { label: '投信', ratio: 60, yield: null },
+        panda: { label: '🐼株', ratio: 11, yield: null },
+        pig: { label: '🐷株', ratio: 22, yield: 10 }
+    };
+    const DETAIL_KEYS = Object.keys(DETAIL_ASSETS);
+    const DETAIL_MAX = 99;
     const DEFAULT_BIRTHDATE = '1982-07-28';
     const DEFAULT_ASSETS = [1.2, 1.5, 2.0];
     const LIMITS = {
@@ -127,6 +137,28 @@ const init = () => {
         });
     };
 
+    const toDetailNumber = (value, fallback) => {
+        const num = parseFloat(value);
+        return Number.isFinite(num) ? clamp(Math.round(num), 0, DETAIL_MAX) : fallback;
+    };
+
+    const normalizeDetail = (pattern) => {
+        const source = pattern.detail || {};
+        const detail = { on: source.on === true };
+        DETAIL_KEYS.forEach((key) => {
+            const { ratio, yield: initYield } = DETAIL_ASSETS[key];
+            detail[key] = {
+                ratio: toDetailNumber(source[key]?.ratio, ratio),
+                yield: toDetailNumber(source[key]?.yield, initYield)
+            };
+        });
+        // 合計が100%を超える壊れた保存値は初期値に戻す
+        if (DETAIL_KEYS.reduce((sum, key) => sum + detail[key].ratio, 0) > 100) {
+            DETAIL_KEYS.forEach((key) => { detail[key].ratio = DETAIL_ASSETS[key].ratio; });
+        }
+        pattern.detail = detail;
+    };
+
     const normalizeStart = (pattern, common) => {
         const source = pattern.start || START_DEFAULT;
         const { min, max } = getStartAgeRange(common);
@@ -146,14 +178,17 @@ const init = () => {
                 .map((expense) => normalizeExpense(key, expense, common));
         });
         normalizeIncomes(common);
-        patterns.forEach((pattern) => normalizeStart(pattern, common));
+        patterns.forEach((pattern) => {
+            normalizeStart(pattern, common);
+            normalizeDetail(pattern);
+        });
         return target;
     };
 
     const loadState = () => {
         let saved = null;
         try {
-            saved = JSON.parse(localStorage.getItem(KEY));
+            saved = JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem(V3_KEY));
         } catch (e) {}
         const savedPatterns = Array.isArray(saved?.patterns) ? saved.patterns : [];
         const active = [0, 1, 2].includes(saved?.active) ? saved.active : 1;
@@ -175,7 +210,7 @@ const init = () => {
 
         const patterns = DEFAULT_ASSETS.map((asset, i) => {
             const source = savedPatterns[i] || {};
-            const pattern = { start: source.start };
+            const pattern = { start: source.start, detail: source.detail };
             PATTERN_FIELDS.forEach((key) => {
                 pattern[key] = normalize(key, source[key], key === 'asset' ? asset : undefined);
             });
@@ -193,6 +228,19 @@ const init = () => {
         try {
             localStorage.setItem(KEY, JSON.stringify(state));
         } catch (e) {}
+    };
+    if (localStorage.getItem(KEY) === null) saveState();
+
+    // 詳細ONの内訳 (万円は切り捨て表示用の割合のみ。金額は計算側で資産から求める)
+    const getCashRatio = (detail) => 100 - DETAIL_KEYS.reduce((sum, key) => sum + detail[key].ratio, 0);
+    const getBlendedRate = (detail) =>
+        Number((DETAIL_KEYS.reduce((sum, key) => sum + detail[key].ratio * detail[key].yield, 0) / 100).toFixed(2));
+    // 課税されるのは、NISA枠を超えた投信と株。現金とNISA枠内の投信は非課税
+    const getTaxableRatio = (p, assetMan) => {
+        if (!p.detail.on) return Math.max(0, 1 - common.nisa / assetMan);
+        const toushinMan = assetMan * p.detail.toushin.ratio / 100;
+        const stocksMan = assetMan * (p.detail.panda.ratio + p.detail.pig.ratio) / 100;
+        return (toushinMan - Math.min(common.nisa, toushinMan) + stocksMan) / assetMan;
     };
 
     // 経過月数に応じた物価の倍率
@@ -288,12 +336,12 @@ const init = () => {
     const formatMan = (man) => `${(Math.floor(man * 10) / 10).toFixed(1)}万円`;
     const formatAsset = (asset) => Number(asset.toFixed(2)) + '億円';
 
-    const generateLog = (plan, { rate, living, gross, net }, regulars, baseAge, startMonth) => {
+    const generateLog = (plan, { rate, living, gross, net }, regulars, baseAge, startMonth, detail) => {
         if (net < 1) return '生活費が0万円のため、計算ログはありません。';
-        const { assetMan, periodMonths, finalAmount, inflation, taxRate } = plan;
+        const { assetMan, periodMonths, finalAmount, inflation, taxRate, taxableRatio } = plan;
         const { nisa: nisaMan, pension: pensionAmt, period: targetAge } = common;
-        const nisaAssetMan = Math.min(assetMan, nisaMan);
-        const ratioNisa = nisaAssetMan / assetMan;
+        const detailLines = detail.on ? '\n' + [...DETAIL_KEYS.map((key) => `・${DETAIL_ASSETS[key].label}: ${detail[key].ratio}% (${Math.floor(assetMan * detail[key].ratio / 100).toLocaleString()}万円)、年利${detail[key].yield}%`),
+            `・現金: ${getCashRatio(detail)}% (${Math.floor(assetMan * getCashRatio(detail) / 100).toLocaleString()}万円)、年利なし`].join('\n') : '';
         const pension = plan.incomes.find(({ name }) => name === '年金');
         const incomeLines = plan.incomes.filter((item) => item !== pension)
             .map(({ name, from, to, amount, age }) => `\n・${name}: ${amount}万円/月 (${age}歳になる年の12月まで、${to - from}ヶ月)`).join('');
@@ -314,14 +362,14 @@ const init = () => {
 [ 条件 ]
 ・目標期間: ${periodMonths}ヶ月 (${baseAge}歳 → ${targetAge}歳)${startLine}
 ・最終残高: ${finalAmount.toLocaleString()}万円
-・年利: ${rate}% (月利: ${(rate / 12).toFixed(3)}%)
+・年利: ${rate}% (月利: ${(rate / 12).toFixed(3)}%)${detail.on ? ' = 内訳の割合×年利の合計' : ''}${detailLines}
 ・物価上昇率: ${inflation}% (生活費・年定期支出・年金が毎年上がる)
 ・年金収入: ${pensionAmt}万円/月 (${startMonth === null ? '今' : '開始時点'}の価値。受給開始時の額は${(pensionAmt * getPriceLevel(inflation, pension.from)).toFixed(1)}万円、受給 ${pension.to - pension.from}ヶ月)${incomeLines}${expenseLines}${regularLines}${loanLine}
 ・年金と🐷🐼の収入は手取り額として扱い、税金を引かない
 
 [ 税率 ]
-・課税対象の割合: ${((1 - ratioNisa) * 100).toFixed(2)}% (資産のうちNISA枠を超える分)
-・取り崩し額にかかる税率: ${((1 - ratioNisa) * 100).toFixed(2)}% × 20.315% = ${(taxRate * 100).toFixed(2)}%
+・課税対象の割合: ${(taxableRatio * 100).toFixed(2)}% (${detail.on ? '投信のNISA枠を超える分と株。現金は非課税' : '資産のうちNISA枠を超える分'})
+・取り崩し額にかかる税率: ${(taxableRatio * 100).toFixed(2)}% × 20.315% = ${(taxRate * 100).toFixed(2)}%
 
 [ 計算方法 ]
 ・毎月の取り崩し額 = (生活費 + 年定期支出の月割り + 返済中の住宅ローン - 年金と🐷🐼の収入) ÷ (1 - ${(taxRate * 100).toFixed(2)}%)
@@ -640,30 +688,35 @@ const init = () => {
         const regulars = common.regularsOn ? common.regulars.filter(({ amount }) => amount !== null) : [];
         const regularTotal = regulars.reduce((sum, { amount }) => sum + amount, 0);
         const loanEnd = getMonthsUntilLoanEnd(startMonth, periodMonths);
+        const taxableRatio = getTaxableRatio(p, totalAssetMan);
         const plan = {
             loan: { amount: common.loan, months: common.loanOn ? loanEnd : 0 },
             assetMan: totalAssetMan,
             periodMonths,
             finalAmount: common.final * 1000,
             inflation: p.inflation,
-            taxRate: Math.max(0, 1 - common.nisa / totalAssetMan) * TAX_RATE,
+            taxableRatio,
+            taxRate: taxableRatio * TAX_RATE,
             incomes: [...incomes, { name: '年金', from: monthsPre60, to: periodMonths, amount: common.pension, indexed: true }],
             expenses
         };
 
-        const results = RATE_STEPS.map((step) => {
-            const rate = Number((p.yield + step).toFixed(2));
+        // 詳細ONの間は利回りボタンを使わず、加重平均の年利1本で計算する
+        const results = (p.detail.on ? [0] : RATE_STEPS).map((step) => {
+            const rate = p.detail.on ? getBlendedRate(p.detail) : Number((p.yield + step).toFixed(2));
             const living = calculateMonthlyLiving(plan, rate);
             const net = Math.max(0, living - regularTotal / 12);
             return { rate, living, net, gross: net / (1 - plan.taxRate) };
         });
-        const selected = results[rateIndex];
+        const selected = p.detail.on ? results[0] : results[rateIndex];
 
         tabButtons.forEach((button, i) => {
             button.textContent = formatAsset(state.patterns[i].asset);
             button.setAttribute('aria-pressed', i === state.active);
         });
+        $('rates').hidden = p.detail.on;
         rateButtons.forEach((button, i) => {
+            if (!results[i]) return;
             button.children[0].textContent = formatRate(results[i].rate);
             button.children[1].textContent = formatMan(results[i].net).replace('万円', '');
             button.setAttribute('aria-pressed', i === rateIndex);
@@ -676,16 +729,39 @@ const init = () => {
         $('head-gross').textContent = `(${formatMan(selected.gross)})`;
         $('settings-asset').textContent = formatAsset(p.asset);
         $('period-unit-span').textContent = `歳 (残${periodYears}年)`;
-        $('log-content').textContent = generateLog(plan, selected, regulars, baseAge, p.start.on ? startMonth : null);
+        $('log-content').textContent = generateLog(plan, selected, regulars, baseAge, p.start.on ? startMonth : null, p.detail);
 
         const flows = [];
         const balances = simulateBalances(plan, selected.rate, selected.living, flows).map((balance) => balance / 10000);
         $('head-warning').hidden = selected.net >= 1 && balances.every((balance) => balance >= 0);
         const data = balances.map((balance) => Math.max(0, balance));
         renderChart(data, flows, baseAge, baseAge + periodYears, common.pension, incomes, expenses, plan.loan);
+        renderDetail(p);
         renderStart(startMonth);
         renderIncomes(startMonth);
         renderExpenses();
+    };
+
+    const renderDetail = (p) => {
+        const { detail } = p;
+        const assetMan = Math.round(p.asset * 10000);
+        const man = (ratio) => `${Math.floor(assetMan * ratio / 100).toLocaleString()}万円`;
+        $('detail-on').checked = detail.on;
+        $('detail-rows').hidden = !detail.on;
+        $('yield-field').classList.toggle('excluded', detail.on);
+        $('yield-input').disabled = detail.on;
+        $('yield-slider').disabled = detail.on;
+        DETAIL_KEYS.forEach((key) => {
+            const row = $('detail-rows').querySelector(`[data-key="${key}"]`);
+            row.querySelectorAll('input').forEach((input) => {
+                if (input !== document.activeElement) input.value = detail[key][input.dataset.field];
+            });
+            row.querySelector('.detail-amount').textContent = man(detail[key].ratio);
+            // 合計が100%に達したら、割合の「+」は押せない
+            row.querySelector('[data-field="ratio"] [data-step="1"]').disabled = getCashRatio(detail) <= 0 || detail[key].ratio >= DETAIL_MAX;
+        });
+        $('detail-cash-ratio').textContent = `${getCashRatio(detail)}%`;
+        $('detail-cash-amount').textContent = man(getCashRatio(detail));
     };
 
     const fillInputs = () => {
@@ -788,6 +864,44 @@ const init = () => {
             const index = getIndex(target);
             update(key, common[key].filter((_, i) => i !== index));
         });
+    });
+
+    const updateDetail = (change) => {
+        change(current().detail);
+        normalizeState(state);
+        saveState();
+        render();
+    };
+
+    $('detail-on').addEventListener('change', (e) => updateDetail((detail) => {
+        detail.on = e.target.checked;
+        // 年利の初期値は、初めてONにした時の年利
+        if (detail.on && detail.toushin.yield === null) {
+            const base = toDetailNumber(current().yield, 0);
+            detail.toushin.yield = base;
+            detail.panda.yield = base;
+        }
+    }));
+
+    const setDetailValue = (key, field, value) => updateDetail((detail) => {
+        let next = toDetailNumber(value, detail[key][field]);
+        if (field === 'ratio') {
+            const others = DETAIL_KEYS.reduce((sum, other) => other === key ? sum : sum + detail[other].ratio, 0);
+            next = Math.min(next, 100 - others);
+        }
+        detail[key][field] = next;
+    });
+
+    $('detail-rows').addEventListener('click', ({ target }) => {
+        if (!target.matches('[data-step]')) return;
+        const key = target.closest('[data-key]').dataset.key;
+        const field = target.closest('[data-field]').dataset.field;
+        setDetailValue(key, field, current().detail[key][field] + Number(target.dataset.step));
+    });
+    $('detail-rows').addEventListener('change', ({ target }) => {
+        if (!target.matches('input')) return;
+        setDetailValue(target.closest('[data-key]').dataset.key, target.dataset.field, target.value);
+        target.value = current().detail[target.closest('[data-key]').dataset.key][target.dataset.field];
     });
 
     $('regulars-on').addEventListener('change', (e) => update('regularsOn', e.target.checked));
