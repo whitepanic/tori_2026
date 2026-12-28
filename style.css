@@ -310,7 +310,7 @@ input:focus-visible {
 }
 
 /* 詳細 */
-.detail-switch .switch {
+.switch {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -370,6 +370,10 @@ input:focus-visible {
 }
 
 .detail-rows {
+    margin-top: 12px;
+}
+
+.others-body {
     margin-top: 12px;
 }
 

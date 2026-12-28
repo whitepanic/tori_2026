@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>資産運用シミュレーション v4</title>
     <!-- 端末に古いCSSが残らないよう、style.cssの変更時はvも更新する -->
-    <link rel="stylesheet" href="style.css?v=20261229-9">
+    <link rel="stylesheet" href="style.css?v=20261229-11">
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@8.10.1"></script>
 </head>
 
@@ -162,56 +162,64 @@
                     </div>
                     <div id="regulars-rows"></div>
                 </div>
-                <div class="field">
+                <div class="field group-box" id="others">
                     <div class="field-head">
-                        <label class="fire-toggle"><input type="checkbox" id="loan-on" checked>住宅ローン</label>
-                        <span class="expense-note">2052年2月まで</span>
-                        <div class="field-value">月<input type="text" inputmode="numeric" id="loan-input" maxlength="2" value="15" aria-label="住宅ローンの月額"><span>万円</span></div>
+                        <span class="group-title">その他</span>
+                        <label class="switch"><input type="checkbox" id="others-on" role="switch" checked aria-label="その他の項目を表示"><i></i></label>
                     </div>
-                </div>
-                <div class="field">
-                    <div class="field-head">
-                        <label for="pension-input">60歳年金開始額</label>
-                        <div class="field-value">
-                            <input type="text" inputmode="numeric" id="pension-input" maxlength="2" value="20">
-                            <span>万円</span>
+                    <div class="others-body" id="others-body">
+                    <div class="field">
+                        <div class="field-head">
+                            <label class="fire-toggle"><input type="checkbox" id="loan-on" checked>住宅ローン</label>
+                            <span class="expense-note">2052年2月まで</span>
+                            <div class="field-value">月<input type="text" inputmode="numeric" id="loan-input" maxlength="2" value="15" aria-label="住宅ローンの月額"><span>万円</span></div>
                         </div>
                     </div>
-                </div>
-                <div class="field">
-                    <div class="field-head">
-                        <label for="final-input">最終残高</label>
-                        <div class="field-value">
-                            <input type="text" inputmode="numeric" id="final-input" maxlength="2" value="3">
-                            <span>千万円</span>
+                    <div class="field">
+                        <div class="field-head">
+                            <label for="pension-input">60歳年金開始額</label>
+                            <div class="field-value">
+                                <input type="text" inputmode="numeric" id="pension-input" maxlength="2" value="20">
+                                <span>万円</span>
+                            </div>
                         </div>
                     </div>
-                    <input type="range" id="final-slider" aria-label="最終残高" min="3" max="20" step="1" value="3">
-                </div>
-                <div class="field">
-                    <div class="field-head">
-                        <label for="period-input">目標年齢</label>
-                        <div class="field-value">
-                            <input type="text" inputmode="numeric" id="period-input" maxlength="2" value="80">
-                            <span id="period-unit-span">歳</span>
+                    <div class="field">
+                        <div class="field-head">
+                            <label for="final-input">最終残高</label>
+                            <div class="field-value">
+                                <input type="text" inputmode="numeric" id="final-input" maxlength="2" value="3">
+                                <span>千万円</span>
+                            </div>
+                        </div>
+                        <input type="range" id="final-slider" aria-label="最終残高" min="3" max="20" step="1" value="3">
+                    </div>
+                    <div class="field">
+                        <div class="field-head">
+                            <label for="period-input">目標年齢</label>
+                            <div class="field-value">
+                                <input type="text" inputmode="numeric" id="period-input" maxlength="2" value="80">
+                                <span id="period-unit-span">歳</span>
+                            </div>
                         </div>
                     </div>
-                </div>
-                <div class="field">
-                    <div class="field-head">
-                        <label for="nisa-input">非課税(NISA)枠額</label>
-                        <div class="field-value">
-                            <input type="text" inputmode="numeric" id="nisa-input" maxlength="4" value="3800">
-                            <span>万円</span>
+                    <div class="field">
+                        <div class="field-head">
+                            <label for="nisa-input">非課税(NISA)枠額</label>
+                            <div class="field-value">
+                                <input type="text" inputmode="numeric" id="nisa-input" maxlength="4" value="3600">
+                                <span>万円</span>
+                            </div>
                         </div>
                     </div>
-                </div>
-                <div class="field">
-                    <div class="field-head">
-                        <label for="birthdate-input">生年月日</label>
-                        <div class="field-value">
-                            <input type="date" id="birthdate-input" value="1982-07-28">
+                    <div class="field">
+                        <div class="field-head">
+                            <label for="birthdate-input">生年月日</label>
+                            <div class="field-value">
+                                <input type="date" id="birthdate-input" value="1982-07-28">
+                            </div>
                         </div>
+                    </div>
                     </div>
                 </div>
             </div>

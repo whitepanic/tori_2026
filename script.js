@@ -25,7 +25,7 @@ const init = () => {
         yield: { min: 0, max: 9.9, init: 5 },
         inflation: { min: 0, max: 9.9, init: 2 },
         pension: { min: 20, max: 99, init: 20 },
-        nisa: { min: 3800, max: 9999, init: 3800 },
+        nisa: { min: 3600, max: 9999, init: 3600 },
         loan: { min: 1, max: 99, init: 15 } // 万円/月
     };
     const FIELDS = Object.keys(LIMITS);
@@ -910,6 +910,8 @@ const init = () => {
         target.value = current().detail[target.closest('[data-key]').dataset.key][target.dataset.field];
     });
 
+    // 表示を隠しても、各項目の値は計算に使われる
+    $('others-on').addEventListener('change', (e) => { $('others-body').hidden = !e.target.checked; });
     $('expenses-on').addEventListener('change', (e) => update('expensesOn', e.target.checked));
     $('regulars-on').addEventListener('change', (e) => update('regularsOn', e.target.checked));
     $('loan-on').addEventListener('change', (e) => update('loanOn', e.target.checked));
