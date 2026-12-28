@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>資産運用シミュレーション v4</title>
     <!-- 端末に古いCSSが残らないよう、style.cssの変更時はvも更新する -->
-    <link rel="stylesheet" href="style.css?v=20261229-14">
+    <link rel="stylesheet" href="style.css?v=20261229-16">
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@8.10.1"></script>
 </head>
 
@@ -63,6 +63,7 @@
                 <div class="field detail-box">
                     <div class="detail-switch">
                         <label class="switch"><span>資産運用詳細</span><input type="checkbox" id="detail-on" role="switch"><i></i></label>
+                        <button type="button" class="round-btn" id="detail-extra-add" aria-label="追加の資産を足す" hidden>＋</button>
                     </div>
                     <div class="detail-rows" id="detail-rows" hidden>
                         <div class="detail-row detail-head" aria-hidden="true">
@@ -94,8 +95,8 @@
                             <span class="detail-amount" id="detail-cash-amount"></span>
                             <span class="stepper detail-cash detail-ghost" aria-hidden="true"><i></i><b></b><span>%</span><i></i></span>
                         </div>
+                        <div class="detail-sep"></div>
                         <div id="detail-extras"></div>
-                        <div class="detail-add"><button type="button" class="round-btn" id="detail-extra-add" aria-label="追加の資産を足す">＋</button></div>
                     </div>
                 </div>
                 <fieldset class="field fire" id="start" aria-label="計算開始年">
@@ -165,7 +166,7 @@
                     <div class="field">
                         <div class="field-head">
                             <label class="fire-toggle"><input type="checkbox" id="loan-on" checked>住宅ローン</label>
-                            <span class="expense-note">2052年2月まで</span>
+                            <span class="expense-note">2052/2まで</span>
                             <div class="field-value">月<input type="text" inputmode="numeric" id="loan-input" maxlength="2" value="15" aria-label="住宅ローンの月額"><span>万円</span></div>
                         </div>
                     </div>

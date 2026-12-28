@@ -779,8 +779,8 @@ const init = () => {
         row.dataset.index = index;
         const name = `追加${index + 1}`;
         row.innerHTML = `
-            <span class="detail-label">${name}</span>
             <button type="button" class="round-btn" data-remove aria-label="${name}を削除">−</button>
+            <span class="detail-label">${name}</span>
             <label class="extra-amount"><input type="text" inputmode="numeric" maxlength="4" data-extra="amount" aria-label="${name}の資産額">万円</label>
             <div class="stepper" data-extra-yield><button type="button" data-step="-1" aria-label="${name}の年利を1下げる">−</button><input type="text" inputmode="numeric" maxlength="2" data-extra="yield" aria-label="${name}の年利"><span>%</span><button type="button" data-step="1" aria-label="${name}の年利を1上げる">＋</button></div>`;
         return row;
@@ -803,6 +803,7 @@ const init = () => {
         const assetMan = getAllocation(p).baseMan;
         const man = (ratio) => `${Math.floor(assetMan * ratio / 100).toLocaleString()}万円`;
         $('detail-on').checked = detail.on;
+        $('detail-extra-add').hidden = !detail.on;
         $('detail-rows').hidden = !detail.on;
         $('yield-field').classList.toggle('excluded', detail.on);
         $('yield-input').disabled = detail.on;
