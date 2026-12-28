@@ -503,7 +503,7 @@ input:focus-visible {
 
 /* 現金の割合は、上の行のstepperと数字と%の位置をそろえる */
 .detail-extra {
-    grid-template-columns: 38px 30px minmax(0, 1fr) 78px;
+    grid-template-columns: 26px 38px minmax(0, 1fr) 78px;
 }
 
 .detail-extra .detail-label {
@@ -512,10 +512,10 @@ input:focus-visible {
 
 .detail-extra .round-btn {
     justify-self: start;
-    width: 26px;
-    height: 26px;
-    margin-left: 2px;
+    width: 24px;
+    height: 24px;
     font-size: 15px;
+    color: var(--red);
 }
 
 .extra-amount {
@@ -541,13 +541,18 @@ input:focus-visible {
     text-align: right;
 }
 
-.detail-add {
-    display: flex;
-    justify-content: flex-end;
+.detail-sep {
     margin-top: 10px;
+    border-top: 1px dotted var(--muted);
 }
 
-.detail-add .round-btn {
+.detail-switch {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.detail-switch .round-btn {
     width: 30px;
     height: 30px;
     font-size: 16px;
