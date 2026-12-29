@@ -500,6 +500,24 @@ input:focus-visible {
     width: 30px;
 }
 
+/* その他の中の物価と最終残高は、入力欄を桁数の幅にし、名前と値の幅をそろえてスライダーの開始位置を合わせる */
+#others .field-inline > label {
+    width: 88px;
+}
+
+#others .field-inline .field-value {
+    width: 82px;
+    justify-content: flex-end;
+}
+
+#others .field-inline .field-value input[maxlength="1"] {
+    width: 34px;
+}
+
+#others .field-inline .field-value input[maxlength="3"] {
+    width: 48px;
+}
+
 .field-inline input[type="range"] {
     flex: 1;
     min-width: 0;

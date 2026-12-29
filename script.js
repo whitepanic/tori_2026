@@ -33,7 +33,7 @@ const init = () => {
         period: { min: 80, max: 99, init: 80 },
         final: { min: 0.3, max: 2, init: 0.3 }, // 億円
         yield: { min: 3, max: 9, init: 5 },
-        inflation: { min: 0, max: 9.9, init: 2 },
+        inflation: { min: 0, max: 9, init: 2 },
         pension: { min: 20, max: 99, init: 20 },
         nisa: { min: 3600, max: 9999, init: 3600 },
         principal: { min: 0, max: 99999, init: 5000 }, // NISA外元本額(万円)
@@ -145,7 +145,8 @@ const init = () => {
         if (key === 'final') rounded = Math.round(num * 10) / 10;
         if (key === 'period') rounded = Math.trunc(num);
         if (key === 'asset') rounded = Math.round(num * 100) / 100;
-        if (['yield', 'inflation'].includes(key)) rounded = Math.round(num * 10) / 10;
+        if (key === 'yield') rounded = Math.round(num * 10) / 10;
+        if (key === 'inflation') rounded = Math.round(num);
         return Math.min(LIMITS[key].max, Math.max(LIMITS[key].min, rounded));
     };
 
