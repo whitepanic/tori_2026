@@ -980,10 +980,10 @@ const init = () => {
         $('head-inflation').textContent = formatRate(common.inflation);
         $('head-net').textContent = `毎月${formatMan(selected.net)}`;
         $('head-gross').textContent = `(${formatMan(selected.gross)})`;
-        // 資産が1年で生む額。日給は365日、時給は日給を8時間で割る (10円単位)
+        // 資産が1年で生む額。日給は月の額を勤務20日で、時給は20日×8時間で割る (10円単位)
         const yearMan = totalAssetMan * selected.rate / 100;
-        const dayMan = yearMan / 365;
-        $('earn-hour').textContent = `${(Math.round(dayMan * 10000 / 8 / 10) * 10).toLocaleString()}円`;
+        const dayMan = yearMan / 12 / 20;
+        $('earn-hour').textContent = `${(Math.round(yearMan / 12 / 160 * 10000 / 10) * 10).toLocaleString()}円`;
         $('earn-day').textContent = `${dayMan.toFixed(1)}万円`;
         $('earn-month').textContent = `${Math.round(yearMan / 12).toLocaleString()}万円`;
         $('earn-year').textContent = `${Math.round(yearMan).toLocaleString()}万円`;
