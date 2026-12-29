@@ -13,6 +13,7 @@
     --btn-bg-active: #cfdcf4;
     /* stepperの＋−の色。この1つを変えれば背景と枠も合わせて変わる */
     --stepper-color: #0f766e;
+    --top-input-width: 48px;
 }
 
 * {
@@ -493,6 +494,12 @@ input:focus-visible {
 
 .field-inline .field-value input {
     width: 54px;
+}
+
+/* 資産と年利の入力欄は同じ幅にしてスライダーの開始位置をそろえる。資産を小数2桁にするなら54px */
+#asset-input,
+#yield-input {
+    width: var(--top-input-width);
 }
 
 /* 2行のスライダーの開始位置を揃える */

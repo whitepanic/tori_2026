@@ -28,6 +28,8 @@ const init = () => {
     const getExtraName = (extra, index) => extra.name || `追加${index + 1}`;
     const DEFAULT_BIRTHDATE = '1982-07-28';
     const DEFAULT_ASSETS = [1.2, 1.5, 2.0];
+    // 資産(億円)の小数の桁数。2にすると1.25億円のように入れられる (入力欄の幅は style.css の --top-input-width)
+    const ASSET_DECIMALS = 1;
     const LIMITS = {
         asset: { min: 1, max: 3, init: 1.5 },
         period: { min: 80, max: 99, init: 80 },
@@ -144,8 +146,8 @@ const init = () => {
         if (['loan', 'principal', 'realty', 'debt', 'debtDown', 'realtyDown'].includes(key)) rounded = Math.round(num);
         if (key === 'final') rounded = Math.round(num * 10) / 10;
         if (key === 'period') rounded = Math.trunc(num);
-        if (key === 'asset') rounded = Math.round(num * 100) / 100;
-        if (key === 'yield') rounded = Math.round(num * 10) / 10;
+        if (key === 'asset') rounded = Math.round(num * 10 ** ASSET_DECIMALS) / 10 ** ASSET_DECIMALS;
+        if (key === 'yield') rounded = Math.round(num);
         if (key === 'inflation') rounded = Math.round(num);
         return Math.min(LIMITS[key].max, Math.max(LIMITS[key].min, rounded));
     };
@@ -1072,6 +1074,9 @@ const init = () => {
         saveState();
         render();
     };
+
+    $('asset-input').maxLength = ASSET_DECIMALS + 2;
+    $('asset-slider').step = String(10 ** -ASSET_DECIMALS);
 
     FIELDS.forEach((key) => {
         const numInput = $(`${key}-input`);
