@@ -10,7 +10,7 @@ const init = () => {
     // 詳細設定の内訳。割合の初期値の残りは現金
     const DETAIL_ASSETS = {
         toushin: { label: '投信', ratio: 60, yield: null },
-        pig: { label: '🐷株', ratio: 22, yield: 10 },
+        pig: { label: '🐷株', ratio: 22, yield: 8 },
         panda: { label: '🐼株', ratio: 11, yield: null }
     };
     const DETAIL_KEYS = Object.keys(DETAIL_ASSETS);
@@ -18,6 +18,11 @@ const init = () => {
     const EXTRA_MAX_ROWS = 5;
     const EXTRA_AMOUNT_MAX = 9999;
     const EXTRA_NAME_LENGTH = 6;
+    // 追加の資産の初期値。保存された一覧があれば (空でも) そちらを使う
+    const DEFAULT_EXTRAS = [
+        { name: '韓国', amount: 1500, yield: 0 },
+        { name: 'IBM株', amount: 500, yield: 7 }
+    ];
     // 名前が空の追加の資産は「追加{n}」と表示する
     const getExtraName = (extra, index) => extra.name || `追加${index + 1}`;
     const DEFAULT_BIRTHDATE = '1982-07-28';
@@ -200,7 +205,7 @@ const init = () => {
             };
         });
         // 追加の資産は、資産額(万円)と年利を持つ。最大5件
-        detail.extras = (Array.isArray(source.extras) ? source.extras : []).slice(0, EXTRA_MAX_ROWS).map((extra) => {
+        detail.extras = (Array.isArray(source.extras) ? source.extras : DEFAULT_EXTRAS).slice(0, EXTRA_MAX_ROWS).map((extra) => {
             const amount = parseFloat(extra?.amount);
             return {
                 name: String(extra?.name ?? '').trim().slice(0, EXTRA_NAME_LENGTH),
