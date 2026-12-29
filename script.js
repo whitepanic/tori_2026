@@ -7,7 +7,6 @@ const init = () => {
     // グラフで60歳以降の1年に割り当てる幅 (60歳までを1とする)
     const SENIOR_YEAR_WIDTH = 0.3;
     const AGE_LABEL_WIDTH = 29;
-    const RATE_STEPS = [0, 1, 2, 3];
     // 詳細設定の内訳。割合の初期値の残りは現金
     const DETAIL_ASSETS = {
         toushin: { label: '投信', ratio: 60, yield: null },
@@ -27,16 +26,60 @@ const init = () => {
         asset: { min: 1, max: 3, init: 1.5 },
         period: { min: 80, max: 99, init: 80 },
         final: { min: 0.3, max: 2, init: 0.3 }, // 億円
-        yield: { min: 0, max: 9.9, init: 5 },
+        yield: { min: 3, max: 9, init: 5 },
         inflation: { min: 0, max: 9.9, init: 2 },
         pension: { min: 20, max: 99, init: 20 },
         nisa: { min: 3600, max: 9999, init: 3600 },
+        principal: { min: 0, max: 99999, init: 5000 }, // NISA外元本額(万円)
+        // 不動産と負債は純資産の表示だけに使い、計算には入れない (万円)
+        realty: { min: 0, max: 99999, init: 6000 },
+        debt: { min: 0, max: 99999, init: 2900 },
+        // 不動産の年間の値下がり率(%)と負債の毎月の減少額(万円)。計算開始年がオンのとき、純資産の表示にだけ使う
+        realtyDown: { min: 0, max: 9, init: 2 },
+        debtDown: { min: 0, max: 99, init: 10 },
         loan: { min: 1, max: 99, init: 15 } // 万円/月
     };
     const FIELDS = Object.keys(LIMITS);
-    const COMMON_FIELDS = ['period', 'final', 'pension', 'nisa', 'loan', 'inflation'];
+    const COMMON_FIELDS = ['period', 'final', 'pension', 'nisa', 'principal', 'realty', 'debt', 'realtyDown', 'debtDown', 'loan', 'inflation'];
     // 住宅ローンの最終返済月
     const LOAN_END = { year: 2052, month: 2 };
+    // 二人以上世帯の貯蓄現在高の平均(万円)。総務省 家計調査(貯蓄・負債編)2025年平均を基に、
+    // 2024→2025年の全世帯の伸び(2059/1984, 年約3.8%)が続くと仮定して全年代に当てはめた予想
+    const SAVINGS_AVERAGE = {
+        2026: { all: 2137, u40: 1032, a40: 1433, a50: 1822, a60: 2950, a70: 2564 },
+        2027: { all: 2218, u40: 1071, a40: 1487, a50: 1891, a60: 3062, a70: 2661 },
+        2028: { all: 2301, u40: 1111, a40: 1544, a50: 1963, a60: 3178, a70: 2762 },
+        2029: { all: 2388, u40: 1153, a40: 1602, a50: 2037, a60: 3298, a70: 2866 },
+        2030: { all: 2479, u40: 1197, a40: 1663, a50: 2114, a60: 3423, a70: 2975 },
+        2031: { all: 2572, u40: 1242, a40: 1725, a50: 2194, a60: 3552, a70: 3087 },
+        2032: { all: 2670, u40: 1289, a40: 1791, a50: 2277, a60: 3686, a70: 3204 },
+        2033: { all: 2771, u40: 1338, a40: 1858, a50: 2363, a60: 3826, a70: 3325 },
+        2034: { all: 2875, u40: 1388, a40: 1929, a50: 2452, a60: 3970, a70: 3451 },
+        2035: { all: 2984, u40: 1441, a40: 2001, a50: 2545, a60: 4120, a70: 3581 },
+        2036: { all: 3097, u40: 1495, a40: 2077, a50: 2641, a60: 4276, a70: 3717 },
+        2037: { all: 3214, u40: 1552, a40: 2156, a50: 2741, a60: 4438, a70: 3857 },
+        2038: { all: 3335, u40: 1610, a40: 2237, a50: 2845, a60: 4605, a70: 4003 },
+        2039: { all: 3461, u40: 1671, a40: 2322, a50: 2952, a60: 4779, a70: 4154 },
+        2040: { all: 3592, u40: 1734, a40: 2409, a50: 3064, a60: 4960, a70: 4311 },
+        2041: { all: 3728, u40: 1800, a40: 2501, a50: 3180, a60: 5148, a70: 4474 },
+        2042: { all: 3869, u40: 1868, a40: 2595, a50: 3300, a60: 5342, a70: 4643 },
+    };
+    // 金融資産の「この額以上の世帯の割合(%)」の目安。〜5000万円は総務省 全国家計構造調査2024年(総世帯)、
+    // 1億円以上は野村総合研究所の2023年推計(純金融資産1億円以上が全世帯の約3%、5億円以上が約0.2%)を
+    // 1年分伸ばした値。4000万円より上は点の間を両対数で直線(パレート分布)につなぐ。上位%はあくまで目安
+    const WEALTH_POINTS = [[0, 100], [150, 74.3], [300, 65.2], [450, 57.0], [600, 50.6], [750, 45.2], [900, 41.1], [1200, 33.5], [1500, 28.7], [2000, 22.5], [3000, 14.1], [4000, 9.5], [5000, 6.9], [10378, 3.0], [51890, 0.21]];
+    const WEALTH_BASE_YEAR = 2024;
+    const WEALTH_PARETO_FROM = 4000;
+    // 平均の表と同じ年約3.8%で、分布全体の金額が伸びると仮定する
+    const WEALTH_GROWTH = 2059 / 1984;
+    // 年代の分布は、全国家計構造調査2024年の年代平均÷総世帯平均(1527.2万円)の比率で金額を伸縮して近似する
+    const SAVINGS_AGE_GROUPS = [
+        { key: 'u40', max: 39, label: '40歳未満世帯', ratio: 751.0 / 1527.2 },
+        { key: 'a40', max: 49, label: '40代世帯', ratio: 1137.0 / 1527.2 },
+        { key: 'a50', max: 59, label: '50代世帯', ratio: 1636.7 / 1527.2 },
+        { key: 'a60', max: 69, label: '60代世帯', ratio: 2336.5 / 1527.2 },
+        { key: 'a70', max: Infinity, label: '70歳以上世帯', ratio: 2006.1 / 1527.2 }
+    ];
     const PATTERN_FIELDS = FIELDS.filter((key) => !COMMON_FIELDS.includes(key));
     // afterの収入が終わった翌月から始まる
     const INCOMES = {
@@ -62,7 +105,6 @@ const init = () => {
 
     const $ = (id) => document.getElementById(id);
     const tabButtons = [...$('tabs').children];
-    const rateButtons = [...$('rates').children];
     const settingsPanel = $('settings-panel');
     const logPanel = $('log-panel');
     const panels = [
@@ -71,7 +113,6 @@ const init = () => {
     ];
 
     let withdrawalChart = null;
-    let rateIndex = 0;
 
     const getAge = (birthdate) => {
         const birthDate = new Date(birthdate);
@@ -94,7 +135,7 @@ const init = () => {
         const num = parseFloat(value);
         if (!Number.isFinite(num)) return fallback;
         let rounded = num;
-        if (key === 'loan') rounded = Math.round(num);
+        if (['loan', 'principal', 'realty', 'debt', 'debtDown', 'realtyDown'].includes(key)) rounded = Math.round(num);
         if (key === 'final') rounded = Math.round(num * 10) / 10;
         if (key === 'period') rounded = Math.trunc(num);
         if (key === 'asset') rounded = Math.round(num * 100) / 100;
@@ -263,6 +304,23 @@ const init = () => {
             + detail.extras.reduce((sum, { amount, yield: rate }) => sum + amount * rate, 0);
         return Number((earned / totalMan).toFixed(2));
     };
+    // 計算用の内訳。yieldがnullの内訳は、利回りボタンの年利で増やす
+    const getBuckets = (p, { baseMan, totalMan }) => {
+        if (!p.detail.on) {
+            const nisaMan = Math.min(common.nisa, totalMan);
+            return [{ man: nisaMan, yield: null, taxable: false }, { man: totalMan - nisaMan, yield: null, taxable: true }];
+        }
+        const { detail } = p;
+        const toushinMan = baseMan * detail.toushin.ratio / 100;
+        const nisaMan = Math.min(common.nisa, toushinMan);
+        return [
+            { man: nisaMan, yield: detail.toushin.yield, taxable: false },
+            { man: toushinMan - nisaMan, yield: detail.toushin.yield, taxable: true },
+            ...['pig', 'panda'].map((key) => ({ man: baseMan * detail[key].ratio / 100, yield: detail[key].yield, taxable: true })),
+            { man: baseMan * getCashRatio(detail) / 100, yield: 0, taxable: false },
+            ...detail.extras.map(({ amount, yield: rate }) => ({ man: amount, yield: rate, taxable: true }))
+        ];
+    };
     // 課税されるのは、NISA枠を超えた投信と株、追加の資産。現金とNISA枠内の投信は非課税
     const getTaxableRatio = (p, { baseMan, extrasMan, totalMan }) => {
         if (!p.detail.on) return Math.max(0, 1 - common.nisa / totalMan);
@@ -276,12 +334,37 @@ const init = () => {
 
     const isActive = ({ from, to }, month) => month >= from && month < to;
 
+    // 課税口座の残高のうち利益の割合 (元本が残高以上なら0)
+    const getGainRatio = (taxableMan, principalMan) => taxableMan > 0 ? clamp(1 - principalMan / taxableMan, 0, 1) : 0;
+
+    // 年利÷12で毎月複利にすると実質の年利が上振れするので、12回複利でちょうど年利になる月利を使う
+    const getMonthlyRate = (annualRate) => Math.pow(1 + annualRate / 100, 1 / 12) - 1;
+
     // 1年ごとの残高 (万円)。livingは税引後・今の価値の生活費
     // flowsを渡すと、1年ごとの収入・運用益・支出も記録する
+    // 資産は内訳(plan.buckets)ごとに自分の年利で増やし、出し入れは残高の割合で按分する。
+    // そのため課税対象の割合は毎月変わる (詳細OFFは全内訳が同じ年利なので一定)。
+    // 年利の高い内訳だけが育ち続けないよう、1年ごとに最初の割合へ戻す (リバランス分の税金は見ない)
     const simulateBalances = (plan, annualRate, living, flows) => {
-        const r = annualRate / 100 / 12;
-        let balance = plan.assetMan;
-        const balances = [balance];
+        const buckets = plan.buckets.map(({ man, yield: rate, taxable }) => ({
+            man, taxable, r: getMonthlyRate(rate ?? annualRate)
+        }));
+        const total = () => buckets.reduce((sum, { man }) => sum + man, 0);
+        const startTotal = total();
+        const weights = buckets.map(({ man }) => startTotal > 0 ? man / startTotal : 0);
+        const taxableTotal = () => buckets.reduce((sum, { man, taxable }) => sum + (taxable ? man : 0), 0);
+        // 残高がなくなった後の出し入れは、先頭の内訳にまとめる
+        const move = (amount) => {
+            const sum = total();
+            if (sum <= 0) {
+                buckets[0].man -= amount;
+                return;
+            }
+            buckets.forEach((bucket) => { bucket.man -= amount * Math.max(0, bucket.man) / sum; });
+        };
+        // 課税口座の元本。税金は課税口座の利益の割合にだけかかる
+        let principal = Math.min(plan.principalMan, taxableTotal());
+        const balances = [total()];
         let flow = { income: 0, returns: 0, spending: 0 };
 
         for (let month = 0; month < plan.periodMonths; month++) {
@@ -291,17 +374,31 @@ const init = () => {
             const payment = month < plan.loan.months ? plan.loan.amount : 0;
             const shortage = living * priceLevel + payment - income;
             flow.income += income;
-            flow.returns += balance * r;
             flow.spending += living * priceLevel + payment;
-            // 税金は資産を取り崩す分だけにかかる。収入が余る月は差額をそのまま資産に加える
-            balance = balance * (1 + r) - (shortage > 0 ? shortage / (1 - plan.taxRate) : shortage);
+            buckets.forEach((bucket) => {
+                flow.returns += bucket.man * bucket.r;
+                bucket.man *= 1 + bucket.r;
+            });
+            const sum = total();
+            const taxableRatio = sum > 0 ? clamp(taxableTotal() / sum, 0, 1) : 0;
+            const gainRatio = getGainRatio(taxableTotal(), principal);
+            // 取り崩す課税分の利益にだけ税金がかかり、元本は売った割合だけ減る。収入が余る月は差額を元本として足す
+            const withdrawal = shortage > 0 ? shortage / (1 - taxableRatio * TAX_RATE * gainRatio) : shortage;
+            principal -= withdrawal * taxableRatio * (shortage > 0 ? 1 - gainRatio : 1);
+            move(withdrawal);
             plan.expenses.forEach(({ at, amount }) => {
                 if (month + 1 !== at) return;
-                balance -= amount;
+                const now = total();
+                const ratio = now > 0 ? clamp(taxableTotal() / now, 0, 1) : 0;
+                principal -= amount * ratio * (1 - getGainRatio(taxableTotal(), principal));
+                move(amount);
                 flow.spending += amount;
             });
+            principal = Math.max(0, principal);
             if ((month + 1) % 12 !== 0) continue;
-            balances.push(balance);
+            const yearTotal = total();
+            if (yearTotal > 0) buckets.forEach((bucket, i) => { bucket.man = yearTotal * weights[i]; });
+            balances.push(yearTotal);
             flows?.push(flow);
             flow = { income: 0, returns: 0, spending: 0 };
         }
@@ -364,10 +461,53 @@ const init = () => {
     const formatMan = (man) => `${(Math.floor(man * 10) / 10).toFixed(1)}万円`;
     const formatAsset = (asset) => Number(asset.toFixed(2)) + '億円';
 
+    // man以上の世帯の割合。年と年代の分は金額を割り戻して、基準年・全世帯の分布に当てはめる
+    const getTopShare = (man, year, ratio) => {
+        const x = man / WEALTH_GROWTH ** (year - WEALTH_BASE_YEAR) / ratio;
+        // 最後の点より上は、最後の区間の傾きをそのまま延ばす
+        const found = WEALTH_POINTS.findIndex(([edge]) => x < edge);
+        const i = found === -1 ? WEALTH_POINTS.length - 1 : found;
+        const [from, fromShare] = WEALTH_POINTS[i - 1];
+        const [to, toShare] = WEALTH_POINTS[i];
+        const share = from >= WEALTH_PARETO_FROM
+            ? fromShare * (x / from) ** (Math.log(toShare / fromShare) / Math.log(to / from))
+            : fromShare - (fromShare - toShare) * (x - from) / (to - from);
+        return share / 100;
+    };
+    const formatTopShare = (share) => share < 0.001 ? '上位 0.1%未満' : `上位 ${(share * 100).toFixed(1)}%`;
+
+    // 時給〜年額の行は端末の幅によらず1行に収めたいので、はみ出す間は文字を0.5pxずつ小さくする
+    const fitEarn = () => {
+        const earn = $('earn');
+        earn.style.fontSize = '';
+        let size = parseFloat(getComputedStyle(earn).fontSize);
+        while (earn.scrollWidth > earn.clientWidth && size > 8) {
+            size -= 0.5;
+            earn.style.fontSize = `${size}px`;
+        }
+    };
+    window.addEventListener('resize', fitEarn);
+
+    const renderRank = (p, totalAssetMan) => {
+        const year = p.start.on ? getBirthYear(common.birthdate) + p.start.age : new Date().getFullYear();
+        const age = p.start.on ? p.start.age : getAge(common.birthdate);
+        const tableYear = clamp(year, 2026, 2042);
+        const averages = SAVINGS_AVERAGE[tableYear];
+        const group = SAVINGS_AGE_GROUPS.find(({ max }) => age <= max);
+        [{ key: 'all', label: '全世帯', ratio: 1 }, group].forEach(({ key, label, ratio }, i) => {
+            const row = $('rank').children[i];
+            row.querySelector('.rank-name').textContent = label;
+            row.querySelector('small').textContent = `（平均: ${averages[key].toLocaleString()}万円）`;
+            row.querySelector('b').textContent = formatTopShare(getTopShare(totalAssetMan, tableYear, ratio));
+        });
+    };
+
     const generateLog = (plan, { rate, living, gross, net }, regulars, baseAge, startMonth, detail) => {
         if (net < 1) return '生活費が0万円のため、計算ログはありません。';
         const { assetMan, baseMan, periodMonths, finalAmount, inflation, taxRate, taxableRatio } = plan;
-        const { nisa: nisaMan, pension: pensionAmt, period: targetAge } = common;
+        const { nisa: nisaMan, principal: principalMan, pension: pensionAmt, period: targetAge } = common;
+        const taxableMan = assetMan * taxableRatio;
+        const gainRatio = getGainRatio(taxableMan, principalMan);
         const detailLines = detail.on ? '\n' + [...DETAIL_KEYS.map((key) => `・${DETAIL_ASSETS[key].label}: ${detail[key].ratio}% (${Math.floor(baseMan * detail[key].ratio / 100).toLocaleString()}万円)、年利${detail[key].yield}%`),
             `・現金: ${getCashRatio(detail)}% (${Math.floor(baseMan * getCashRatio(detail) / 100).toLocaleString()}万円)、年利なし`,
             ...detail.extras.map((extra, i) => `・${getExtraName(extra, i)}: ${extra.amount.toLocaleString()}万円 (資産に加算)、年利${extra.yield}%`)].join('\n') : '';
@@ -387,28 +527,32 @@ const init = () => {
         return `【毎月生活費(${formatRate(rate)}) 計算詳細】
 ・資産: ${assetMan.toLocaleString()}万円${assetMan !== baseMan ? ` (資産 ${baseMan.toLocaleString()}万円 + 追加 ${(assetMan - baseMan).toLocaleString()}万円)` : ''}
 ・NISA設定額: ${nisaMan.toLocaleString()}万円
+・NISA外元本額: ${principalMan.toLocaleString()}万円
 
 [ 条件 ]
 ・目標期間: ${periodMonths}ヶ月 (${baseAge}歳 → ${targetAge}歳)${startLine}
 ・最終残高: ${finalAmount.toLocaleString()}万円
-・年利: ${rate}% (月利: ${(rate / 12).toFixed(3)}%)${detail.on ? ' = 内訳の割合×年利の合計' : ''}${detailLines}
+・年利: ${rate}% (月利: ${(getMonthlyRate(rate) * 100).toFixed(3)}%)${detail.on ? ' = 開始時点の内訳の割合×年利の合計。内訳ごとに自分の年利で増え、1年ごとに最初の割合へリバランスする' : ''}${detailLines}
 ・物価上昇率: ${inflation}% (生活費・年定期支出・年金が毎年上がる)
 ・年金収入: ${pensionAmt}万円/月 (${startMonth === null ? '今' : '開始時点'}の価値。受給開始時の額は${(pensionAmt * getPriceLevel(inflation, pension.from)).toFixed(1)}万円、受給 ${pension.to - pension.from}ヶ月)${incomeLines}${expenseLines}${regularLines}${loanLine}
 ・年金と🐷🐼の収入は手取り額として扱い、税金を引かない
 
 [ 税率 ]
-・課税対象の割合: ${(taxableRatio * 100).toFixed(2)}% (${detail.on ? '投信のNISA枠を超える分と株。現金は非課税' : '資産のうちNISA枠を超える分'})
-・取り崩し額にかかる税率: ${(taxableRatio * 100).toFixed(2)}% × 20.315% = ${(taxRate * 100).toFixed(2)}%
+・${detail.on ? '開始時点の' : ''}課税対象の割合: ${(taxableRatio * 100).toFixed(2)}% (${detail.on ? '投信のNISA枠を超える分と株と追加。現金は非課税' : '資産のうちNISA枠を超える分'}) = ${Math.round(taxableMan).toLocaleString()}万円
+・税金は課税対象の利益分だけ: 取り崩す課税対象 × 利益の割合 × 20.315%
+・開始時点の利益の割合: 1 - 元本${Math.round(Math.min(principalMan, taxableMan)).toLocaleString()}万円 ÷ ${Math.round(taxableMan).toLocaleString()}万円 = ${(gainRatio * 100).toFixed(2)}%
+・開始時点の実質税率: ${(taxableRatio * 100).toFixed(2)}% × ${(gainRatio * 100).toFixed(2)}% × 20.315% = ${(taxRate * 100).toFixed(2)}%
+・元本は取り崩すたびに売った割合だけ減り、余った収入は元本に足すので、利益の割合は毎月変わる${detail.on ? '\n・取り崩しと余った収入は内訳の残高の割合で按分する。年の途中は年利の高い内訳が増えるので課税対象の割合も毎月変わり、1年ごとのリバランスで最初の割合に戻る (リバランスで売る分の税金は計算しない)' : ''}
 
 [ 計算方法 ]
-・毎月の取り崩し額 = (生活費 + 年定期支出の月割り + 返済中の住宅ローン - 年金と🐷🐼の収入) ÷ (1 - ${(taxRate * 100).toFixed(2)}%)
+・毎月の取り崩し額 = (生活費 + 年定期支出の月割り + 返済中の住宅ローン - 年金と🐷🐼の収入) ÷ (1 - その月の実質税率)
 ・収入が支出を上回る月は、差額を資産に加える
 ・${targetAge}歳の残高が最終残高になる生活費を逆算
 
 [ 結果 (${startMonth === null ? '今' : '開始時点'}の価値) ]
 ・毎月使える合計: ${living.toFixed(2)}万円 - 年定期支出の月割り: ${(living - net).toFixed(2)}万円
 ・税引後 生活費: ${formatMan(net)}
-・税引前 (収入がない月に生活費として取り崩す額): ${formatMan(gross)}
+・税引前 (開始時点の実質税率で、収入がない月に生活費として取り崩す額): ${formatMan(gross)}
 ・${targetAge}歳時点で実際に使う額: ${formatMan(net * getPriceLevel(inflation, periodMonths - 1))}`;
     };
 
@@ -614,6 +758,67 @@ const init = () => {
         withdrawalChart.render();
     };
 
+    // 資産運用詳細の割合を、全体を100%とした1本のバーで示す
+    const ALLOC_COLORS = { toushin: 'var(--blue)', pig: 'var(--orange)', panda: 'var(--green)', cash: '#aab4c2' };
+    // 追加の資産は、行の順に決まった色を使う (最大5件)
+    const ALLOC_EXTRA_COLORS = ['#6b3fa0', '#c2185b', '#8d5524', '#b8860b', '#455a64'];
+    const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    // 追加の資産は100%の外側に、資産に対する金額の割合の長さで足す (詳細ONのときだけ計算に入るので、その時だけ表示)
+    // クリックで固定した内訳。固定中はマウスオーバーで内容を変えない
+    let allocPinned = null;
+    const renderAlloc = (p) => {
+        const { detail } = p;
+        const { baseMan } = getAllocation(p);
+        const formatManFloor = (value) => `${Math.floor(value).toLocaleString()}万円`;
+        const items = [
+            ...DETAIL_KEYS.map((key) => ({ key, label: DETAIL_ASSETS[key].label, ratio: detail[key].ratio, rate: detail[key].yield ?? p.yield })),
+            { key: 'cash', label: '現金', ratio: getCashRatio(detail), rate: 0 }
+        ].filter(({ ratio }) => ratio > 0).map((item) => ({ ...item, man: baseMan * item.ratio / 100, text: `${item.label} ${item.ratio}%` }));
+        const extras = detail.on ? detail.extras.map((extra, i) => {
+            const label = getExtraName(extra, i);
+            return { extra: true, color: ALLOC_EXTRA_COLORS[i % ALLOC_EXTRA_COLORS.length], label, ratio: baseMan > 0 ? extra.amount / baseMan * 100 : 0, rate: extra.yield, man: extra.amount, text: `${label} ${formatManFloor(extra.amount)}` };
+        }).filter(({ man }) => man > 0) : [];
+        const all = [...items, ...extras];
+        const total = all.reduce((sum, { ratio }) => sum + ratio, 0) || 100;
+        // 資産運用詳細がオンのときだけ表示する
+        $('alloc').hidden = !detail.on;
+        const swatch = ({ key, extra, color }) => extra ? `class="alloc-extra" style="--c:${color}"` : `style="background:${ALLOC_COLORS[key]}"`;
+        $('alloc-tip').hidden = true;
+        allocPinned = null;
+        $('alloc-bar').innerHTML = all.map((item) => `<i ${item.extra ? 'class="alloc-extra" ' : ''}style="flex-basis:${item.ratio / total * 100}%;${item.extra ? `--c:${item.color}` : `background:${ALLOC_COLORS[item.key]}`}" data-tip="${escapeHtml(`${item.label} ${formatManFloor(item.man)}`)}" data-rate="${item.rate}"></i>`).join('');
+        $('alloc-legend').innerHTML = all.map((item) => `<span><i ${swatch(item)}></i>${escapeHtml(item.text)}</span>`).join('');
+    };
+    // バーに乗せると、その内訳の資産額と年利を出す
+    const showAllocTip = (target) => {
+        const tip = $('alloc-tip');
+        tip.textContent = `${target.dataset.tip} `;
+        const rate = document.createElement('span');
+        rate.className = 'alloc-tip-rate';
+        rate.textContent = `(年利${target.dataset.rate}%)`;
+        tip.append(rate);
+        tip.hidden = false;
+        const box = target.closest('.alloc').getBoundingClientRect();
+        const seg = target.getBoundingClientRect();
+        const half = tip.offsetWidth / 2;
+        tip.style.left = `${clamp(seg.left + seg.width / 2 - box.left, half, Math.max(half, box.width - half))}px`;
+    };
+    $('alloc-bar').addEventListener('pointerover', ({ target }) => {
+        if (allocPinned || !target.dataset?.tip) return;
+        showAllocTip(target);
+    });
+    // クリックすると表示を残し、他の場所をクリックすると消す
+    $('alloc-bar').addEventListener('click', ({ target }) => {
+        if (!target.dataset?.tip) return;
+        allocPinned = target;
+        showAllocTip(target);
+    });
+    $('alloc-bar').addEventListener('pointerleave', () => { if (!allocPinned) $('alloc-tip').hidden = true; });
+    document.addEventListener('pointerdown', (e) => {
+        if (!allocPinned || e.target.closest('#alloc-bar')) return;
+        allocPinned = null;
+        $('alloc-tip').hidden = true;
+    });
+
     const renderStart = (startMonth) => {
         const { start } = current();
         const input = $('start-age');
@@ -734,37 +939,51 @@ const init = () => {
             finalAmount: common.final * 10000,
             inflation: common.inflation,
             taxableRatio,
-            taxRate: taxableRatio * TAX_RATE,
+            buckets: getBuckets(p, allocation),
+            principalMan: common.principal,
+            // 表示の税引前の額は、開始時点の利益の割合で求める
+            taxRate: taxableRatio * TAX_RATE * getGainRatio(totalAssetMan * taxableRatio, common.principal),
             incomes: [...incomes, { name: '年金', from: monthsPre60, to: periodMonths, amount: common.pension, indexed: true }],
             expenses
         };
 
-        // 詳細ONの間は利回りボタンを使わず、加重平均の年利1本で計算する
-        const results = (p.detail.on ? [0] : RATE_STEPS).map((step) => {
-            const rate = p.detail.on ? getBlendedRate(p.detail, allocation) : Number((p.yield + step).toFixed(2));
-            const living = calculateMonthlyLiving(plan, rate);
-            const net = Math.max(0, living - regularTotal / 12);
-            return { rate, living, net, gross: net / (1 - plan.taxRate) };
-        });
-        const selected = p.detail.on ? results[0] : results[rateIndex];
+        // 詳細ONの年利は表示用の加重平均。計算は内訳ごとの年利で行う
+        const rate = p.detail.on ? getBlendedRate(p.detail, allocation) : p.yield;
+        const living = calculateMonthlyLiving(plan, rate);
+        const net = Math.max(0, living - regularTotal / 12);
+        const selected = { rate, living, net, gross: net / (1 - plan.taxRate) };
 
         tabButtons.forEach((button, i) => {
             button.textContent = formatAsset(state.patterns[i].asset);
             button.setAttribute('aria-pressed', i === state.active);
         });
-        $('rates').hidden = p.detail.on;
-        rateButtons.forEach((button, i) => {
-            if (!results[i]) return;
-            button.children[0].textContent = formatRate(results[i].rate);
-            button.children[1].textContent = formatMan(results[i].net).replace('万円', '');
-            button.setAttribute('aria-pressed', i === rateIndex);
-        });
 
         $('head-asset-amount').textContent = `${(totalAssetMan / 10000).toFixed(2)}億円`;
+        const formatOku = (man) => Math.abs(man) >= 10000 ? `${(man / 10000).toFixed(1)}億` : `${Math.round(man).toLocaleString()}万`;
+        // 計算開始年がオンなら、開始までの不動産の値下がりと負債の返済を純資産に反映する
+        const worthMonths = p.start.on ? startMonth : 0;
+        const realtyMan = common.realty * Math.pow(1 - common.realtyDown / 100, worthMonths / 12);
+        const debtMan = Math.max(0, common.debt - common.debtDown * worthMonths);
+        const worthMan = totalAssetMan + realtyMan - debtMan;
+        // 純資産は小数点以下2桁まで出す
+        $('head-worth').textContent = `${Math.abs(worthMan) >= 10000 ? `${(worthMan / 10000).toFixed(2)}億` : formatOku(worthMan)}円`;
+        $('head-worth-detail').textContent = `(不動産${formatOku(realtyMan)}・負債−${formatOku(debtMan)})`;
         $('head-rate').textContent = formatRate(selected.rate);
+        // 詳細ONの年利は内訳ごとに違うので、見出しには年利を出さない
+        $('head-rate-part').hidden = p.detail.on;
+        $('head-run-part').hidden = !p.detail.on;
         $('head-inflation').textContent = formatRate(common.inflation);
         $('head-net').textContent = `毎月${formatMan(selected.net)}`;
         $('head-gross').textContent = `(${formatMan(selected.gross)})`;
+        // 資産が1年で生む額。日給は365日、時給は日給を8時間で割る (10円単位)
+        const yearMan = totalAssetMan * selected.rate / 100;
+        const dayMan = yearMan / 365;
+        $('earn-hour').textContent = `${(Math.round(dayMan * 10000 / 8 / 10) * 10).toLocaleString()}円`;
+        $('earn-day').textContent = `${dayMan.toFixed(1)}万円`;
+        $('earn-month').textContent = `${Math.round(yearMan / 12).toLocaleString()}万円`;
+        $('earn-year').textContent = `${Math.round(yearMan).toLocaleString()}万円`;
+        fitEarn();
+        renderRank(p, totalAssetMan);
         $('settings-asset').textContent = formatAsset(p.asset);
         $('period-unit-span').textContent = `歳 (残${periodYears}年)`;
         $('log-content').textContent = generateLog(plan, selected, regulars, baseAge, p.start.on ? startMonth : null, p.detail);
@@ -775,6 +994,7 @@ const init = () => {
         const data = balances.map((balance) => Math.max(0, balance));
         renderChart(data, flows, baseAge, baseAge + periodYears, common.pension, incomes, expenses, plan.loan);
         renderDetail(p);
+        renderAlloc(p);
         renderStart(startMonth);
         renderIncomes(startMonth);
         renderExpenses();
@@ -1030,13 +1250,6 @@ const init = () => {
         });
     });
 
-    rateButtons.forEach((button, i) => {
-        button.addEventListener('click', () => {
-            rateIndex = i;
-            render();
-        });
-    });
-
     const setOpen = ({ panel, button }, open) => {
         panel.classList.toggle('open', open);
         button.setAttribute('aria-expanded', open);
@@ -1054,7 +1267,7 @@ const init = () => {
 
     // iPhoneのSafariはボタン以外のclickがdocumentに届かないためpointerdownを使う
     document.addEventListener('pointerdown', (e) => {
-        if (!e.target.closest('.panel.open, .tabs, .rates, .foot')) closeAll();
+        if (!e.target.closest('.panel.open, .tabs, .foot')) closeAll();
     });
     // タッチ端末では指を離しても残高表示が消えないよう、終了イベントをApexChartsに渡さない
     if (window.matchMedia('(hover: none)').matches) {

@@ -50,7 +50,8 @@ input:focus-visible {
     grid-template:
         "tabs" auto
         "head" auto
-        "rates" auto
+        "earn" auto
+        "rank" auto
         "chart" minmax(200px, 1fr)
         "foot" auto / minmax(0, 1fr);
 }
@@ -66,12 +67,34 @@ input:focus-visible {
 
 .tabs button {
     flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     height: 44px;
     border-radius: 9px;
     font-size: 15px;
     font-weight: 600;
     color: var(--muted);
 }
+
+.tabs button::before {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 14px;
+    height: 14px;
+    margin-right: 5px;
+    border: 1.2px solid currentColor;
+    border-radius: 50%;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.tabs button:nth-child(1)::before { content: "1"; }
+.tabs button:nth-child(2)::before { content: "2"; }
+.tabs button:nth-child(3)::before { content: "3"; }
 
 .tabs button[aria-pressed="true"] {
     background: #fff;
@@ -81,12 +104,31 @@ input:focus-visible {
 /* 結果 */
 .head {
     grid-area: head;
-    padding: 22px 2px 16px;
+    padding: 22px 2px 6px;
 }
 
 .head-asset,
-.head-amount {
+.head-amount,
+.head-worth {
     display: block;
+}
+
+/* 純資産は計算には使わない表示だけの値 */
+.head-worth {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.head-worth b {
+    margin-left: 6px;
+    font-weight: 700;
+}
+
+.head-worth-detail {
+    margin-left: 6px;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
 }
 
 .head-asset {
@@ -107,6 +149,18 @@ input:focus-visible {
     color: var(--red);
 }
 
+.head-icon {
+    width: 0.8em;
+    height: 0.8em;
+    margin-right: 6px;
+    vertical-align: -0.06em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
 .head-gross {
     font-size: 16px;
     font-weight: 500;
@@ -119,43 +173,96 @@ input:focus-visible {
     color: var(--red);
 }
 
-/* 利回りボタン */
-.rates {
-    grid-area: rates;
+/* 日本の世帯の中での位置 */
+.rank {
+    grid-area: rank;
+    margin-bottom: 4px;
+    padding: 4px 14px;
+    background: #fcebf1;
+    border-radius: 12px;
+}
+
+.rank-row {
     display: flex;
-    border-top: 1px solid var(--line);
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+    font-size: 15px;
 }
 
-.rates button {
+.rank-row svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.rank-label {
     flex: 1;
-    margin-top: -1px;
-    padding: 10px 2px 8px;
-    border-top: 3px solid transparent;
-    text-align: left;
+    min-width: 0;
+    font-weight: 600;
 }
 
-.rates span,
-.rates b {
-    display: block;
+/* 幅が足りない時は平均だけを次の行に回す */
+.rank-name,
+.rank-label small {
+    white-space: nowrap;
 }
 
-.rates span {
-    font-size: 13px;
+.rank-label small {
+    font-size: 12px;
+    font-weight: 500;
     color: var(--muted);
 }
 
-.rates b {
-    font-size: 18px;
-    font-variant-numeric: tabular-nums;
+.rank-row b {
+    flex: none;
+    font-size: calc(clamp(9px, 2.75vw, 13px) * 1.05);
+    color: var(--green);
+    white-space: nowrap;
 }
 
-.rates button[aria-pressed="true"] {
-    border-top-color: var(--orange);
+/* 資産が生む時給・日給・月給・年額。必ず1行にし、入りきらない分はscript.jsで文字を縮める */
+.earn {
+    grid-area: earn;
+    margin-bottom: 4px;
+    padding: 7px 8px;
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+    overflow: hidden;
+    background: #fdf5d8;
+    border-radius: 12px;
+    font-size: clamp(9px, 2.75vw, 13px);
+    color: var(--muted);
+    white-space: nowrap;
 }
 
-.rates button[aria-pressed="true"] span,
-.rates button[aria-pressed="true"] b {
-    color: var(--orange);
+.earn span {
+    flex: none;
+    font-weight: 700;
+}
+
+.earn svg {
+    flex: none;
+    align-self: center;
+    width: 1.35em;
+    height: 1.35em;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.earn b {
+    margin-left: 2px;
+    font-size: 1.05em;
+    color: var(--green);
 }
 
 /* グラフ */
@@ -164,6 +271,91 @@ input:focus-visible {
     position: relative;
     min-height: 0;
     margin-top: 8px;
+}
+
+.chart {
+    display: flex;
+    flex-direction: column;
+}
+
+/* 資産運用詳細の割合 (全体を100%とした1本のバー) */
+.alloc {
+    margin-bottom: 10px;
+}
+
+.alloc-bar {
+    display: flex;
+    gap: 2px;
+    height: 21px;
+    border-radius: 10.5px;
+    overflow: hidden;
+    background: var(--track);
+}
+
+.alloc-bar i {
+    flex-grow: 0;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.alloc {
+    position: relative;
+}
+
+/* 追加の資産は点線の枠と斜線で示す */
+.alloc-extra {
+    border: 1.5px dashed var(--c, var(--muted));
+    background: repeating-linear-gradient(135deg, var(--c, var(--muted)) 0 1.5px, transparent 1.5px 5px);
+}
+
+.alloc-tip {
+    position: absolute;
+    z-index: 5;
+    top: 27px;
+    transform: translateX(-50%);
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(26, 34, 48, 0.15);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.alloc-tip-rate {
+    color: var(--red);
+}
+
+.alloc-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.alloc-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+}
+
+.alloc-legend i {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+}
+
+.chart-area {
+    position: relative;
+    flex: 1;
+    min-height: 0;
 }
 
 .chart-unit {
@@ -382,6 +574,28 @@ input:focus-visible {
     font-weight: 600;
 }
 
+/* 設定の各項目の見出しアイコン */
+.field-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-right: 6px;
+    vertical-align: -3px;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.fire-toggle .field-icon {
+    margin-right: -2px;
+}
+
+.field-inline > label {
+    white-space: nowrap;
+}
+
 .group-box .fire+.fire {
     margin-top: 4px;
 }
@@ -586,10 +800,6 @@ input:focus-visible {
     color: var(--text);
 }
 
-.rates[hidden] {
-    display: none;
-}
-
 .field-value {
     display: flex;
     align-items: center;
@@ -619,6 +829,11 @@ input:focus-visible {
 }
 
 /* 入力できる桁数に合わせて幅を決める */
+.field:not(.field-inline) .field-value input[maxlength="1"] {
+    width: 36px;
+}
+
+.field:not(.field-inline) .field-value input[maxlength="1"],
 .field:not(.field-inline) .field-value input[maxlength="2"] {
     width: 46px;
 }
@@ -662,6 +877,20 @@ input[type="range"]::-webkit-slider-thumb {
     background: var(--blue);
     box-shadow: 0 1px 4px rgba(26, 34, 48, 0.35);
     cursor: pointer;
+}
+
+/* 不動産・負債の右側の減り方。値の欄より右に置き、赤字で出す */
+.field-head:has(.field-down) > label {
+    flex: 1;
+}
+
+.field-down {
+    order: 1;
+}
+
+.field-down,
+.field-down input {
+    color: var(--red);
 }
 
 .expense-note {
@@ -812,7 +1041,7 @@ input[type="range"]::-webkit-slider-thumb {
     }
 
     .head {
-        padding: 32px 2px 24px;
+        padding: 32px 2px 10px;
     }
 
     .head-asset {
@@ -825,14 +1054,6 @@ input[type="range"]::-webkit-slider-thumb {
 
     .head-gross {
         font-size: 20px;
-    }
-
-    .rates span {
-        font-size: 15px;
-    }
-
-    .rates b {
-        font-size: 23px;
     }
 
     .chart {
@@ -848,13 +1069,14 @@ input[type="range"]::-webkit-slider-thumb {
         grid-template:
             "tabs chart" auto
             "head chart" auto
-            "rates chart" auto
+            "earn chart" auto
+            "rank chart" auto
             "settings chart" minmax(160px, 1fr)
             "foot chart" auto / 340px minmax(0, 1fr);
     }
 
     .head {
-        padding: 24px 2px 18px;
+        padding: 24px 2px 8px;
     }
 
     .head-asset {
