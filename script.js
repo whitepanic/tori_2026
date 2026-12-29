@@ -767,7 +767,7 @@ const init = () => {
         withdrawalChart.render();
     };
 
-    // 資産運用詳細の割合を、全体を100%とした1本のバーで示す
+    // 個別資産運用の割合を、全体を100%とした1本のバーで示す
     const ALLOC_COLORS = { toushin: 'var(--blue)', pig: 'var(--orange)', panda: 'var(--green)', bond: '#0f8b8d', cash: '#aab4c2' };
     // 追加の資産は、行の順に決まった色を使う (最大5件)
     const ALLOC_EXTRA_COLORS = ['#6b3fa0', '#c2185b', '#8d5524', '#b8860b', '#455a64'];
@@ -789,7 +789,7 @@ const init = () => {
         }).filter(({ man }) => man > 0) : [];
         const all = [...items, ...extras];
         const total = all.reduce((sum, { ratio }) => sum + ratio, 0) || 100;
-        // 資産運用詳細がオンのときだけ表示する
+        // 個別資産運用がオンのときだけ表示する
         $('alloc').hidden = !detail.on;
         const swatch = ({ key, extra, color }) => extra ? `class="alloc-extra" style="--c:${color}"` : `style="background:${ALLOC_COLORS[key]}"`;
         $('alloc-tip').hidden = true;
@@ -1042,9 +1042,8 @@ const init = () => {
         $('detail-on').checked = detail.on;
         $('detail-extra-add').hidden = !detail.on;
         $('detail-rows').hidden = !detail.on;
-        $('yield-field').classList.toggle('excluded', detail.on);
-        $('yield-input').disabled = detail.on;
-        $('yield-slider').disabled = detail.on;
+        // 個別資産運用がONの間は内訳ごとの年利を使うので、メインの年利の行を隠す (値は残る)
+        $('yield-field').hidden = detail.on;
         DETAIL_KEYS.forEach((key) => {
             const row = $('detail-rows').querySelector(`[data-key="${key}"]`);
             row.querySelectorAll('input').forEach((input) => {

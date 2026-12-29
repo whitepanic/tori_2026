@@ -284,7 +284,7 @@ input:focus-visible {
     flex-direction: column;
 }
 
-/* 資産運用詳細の割合 (全体を100%とした1本のバー) */
+/* 個別資産運用の割合 (全体を100%とした1本のバー) */
 .alloc {
     margin-bottom: 10px;
 }
@@ -523,6 +523,10 @@ input:focus-visible {
 
 #others .field-inline .field-value input[maxlength="3"] {
     width: 48px;
+}
+
+#yield-field[hidden] {
+    display: none;
 }
 
 .field-inline input[type="range"] {
