@@ -833,7 +833,6 @@ input:focus-visible {
     width: 36px;
 }
 
-.field:not(.field-inline) .field-value input[maxlength="1"],
 .field:not(.field-inline) .field-value input[maxlength="2"] {
     width: 46px;
 }

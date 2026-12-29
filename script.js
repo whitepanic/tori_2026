@@ -38,8 +38,8 @@ const init = () => {
         nisa: { min: 3600, max: 9999, init: 3600 },
         principal: { min: 0, max: 99999, init: 5000 }, // NISA外元本額(万円)
         // 不動産と負債は純資産の表示だけに使い、計算には入れない (万円)
-        realty: { min: 0, max: 99999, init: 6000 },
-        debt: { min: 0, max: 99999, init: 2900 },
+        realty: { min: 0, max: 9999, init: 6000 },
+        debt: { min: 0, max: 9999, init: 2900 },
         // 不動産の年間の値下がり率(%)と負債の毎月の減少額(万円)。計算開始年がオンのとき、純資産の表示にだけ使う
         realtyDown: { min: 0, max: 9, init: 2 },
         debtDown: { min: 0, max: 99, init: 10 },
