@@ -11,7 +11,8 @@ const init = () => {
     const DETAIL_ASSETS = {
         toushin: { label: '投信', ratio: 60, yield: null },
         pig: { label: '🐷株', ratio: 22, yield: 8 },
-        panda: { label: '🐼株', ratio: 11, yield: null }
+        panda: { label: '🐼株', ratio: 11, yield: null },
+        bond: { label: '債券', ratio: 0, yield: 3 }
     };
     const DETAIL_KEYS = Object.keys(DETAIL_ASSETS);
     const DETAIL_MAX = 99;
@@ -321,16 +322,16 @@ const init = () => {
         return [
             { man: nisaMan, yield: detail.toushin.yield, taxable: false },
             { man: toushinMan - nisaMan, yield: detail.toushin.yield, taxable: true },
-            ...['pig', 'panda'].map((key) => ({ man: baseMan * detail[key].ratio / 100, yield: detail[key].yield, taxable: true })),
+            ...['pig', 'panda', 'bond'].map((key) => ({ man: baseMan * detail[key].ratio / 100, yield: detail[key].yield, taxable: true })),
             { man: baseMan * getCashRatio(detail) / 100, yield: 0, taxable: false },
             ...detail.extras.map(({ amount, yield: rate }) => ({ man: amount, yield: rate, taxable: true }))
         ];
     };
-    // 課税されるのは、NISA枠を超えた投信と株、追加の資産。現金とNISA枠内の投信は非課税
+    // 課税されるのは、NISA枠を超えた投信と株・債券、追加の資産。現金とNISA枠内の投信は非課税
     const getTaxableRatio = (p, { baseMan, extrasMan, totalMan }) => {
         if (!p.detail.on) return Math.max(0, 1 - common.nisa / totalMan);
         const toushinMan = baseMan * p.detail.toushin.ratio / 100;
-        const stocksMan = baseMan * (p.detail.panda.ratio + p.detail.pig.ratio) / 100;
+        const stocksMan = baseMan * (p.detail.panda.ratio + p.detail.pig.ratio + p.detail.bond.ratio) / 100;
         return (toushinMan - Math.min(common.nisa, toushinMan) + stocksMan + extrasMan) / totalMan;
     };
 
@@ -543,7 +544,7 @@ const init = () => {
 ・年金と🐷🐼の収入は手取り額として扱い、税金を引かない
 
 [ 税率 ]
-・${detail.on ? '開始時点の' : ''}課税対象の割合: ${(taxableRatio * 100).toFixed(2)}% (${detail.on ? '投信のNISA枠を超える分と株と追加。現金は非課税' : '資産のうちNISA枠を超える分'}) = ${Math.round(taxableMan).toLocaleString()}万円
+・${detail.on ? '開始時点の' : ''}課税対象の割合: ${(taxableRatio * 100).toFixed(2)}% (${detail.on ? '投信のNISA枠を超える分と株・債券と追加。現金は非課税' : '資産のうちNISA枠を超える分'}) = ${Math.round(taxableMan).toLocaleString()}万円
 ・税金は課税対象の利益分だけ: 取り崩す課税対象 × 利益の割合 × 20.315%
 ・開始時点の利益の割合: 1 - 元本${Math.round(Math.min(principalMan, taxableMan)).toLocaleString()}万円 ÷ ${Math.round(taxableMan).toLocaleString()}万円 = ${(gainRatio * 100).toFixed(2)}%
 ・開始時点の実質税率: ${(taxableRatio * 100).toFixed(2)}% × ${(gainRatio * 100).toFixed(2)}% × 20.315% = ${(taxRate * 100).toFixed(2)}%
@@ -764,7 +765,7 @@ const init = () => {
     };
 
     // 資産運用詳細の割合を、全体を100%とした1本のバーで示す
-    const ALLOC_COLORS = { toushin: 'var(--blue)', pig: 'var(--orange)', panda: 'var(--green)', cash: '#aab4c2' };
+    const ALLOC_COLORS = { toushin: 'var(--blue)', pig: 'var(--orange)', panda: 'var(--green)', bond: '#0f8b8d', cash: '#aab4c2' };
     // 追加の資産は、行の順に決まった色を使う (最大5件)
     const ALLOC_EXTRA_COLORS = ['#6b3fa0', '#c2185b', '#8d5524', '#b8860b', '#455a64'];
     const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
