@@ -8,6 +8,9 @@
     --orange: #bf4a05;
     --red: #c62828;
     --green: #0f766e;
+    --btn-bg: #e8effb;
+    --btn-line: #c3d3ee;
+    --btn-bg-active: #cfdcf4;
 }
 
 * {
@@ -682,9 +685,9 @@ input:focus-visible {
 .stepper button {
     width: 20px;
     height: 28px;
-    border: 1px solid var(--line);
+    border: 1px solid var(--btn-line);
     border-radius: 6px;
-    background: #fff;
+    background: var(--btn-bg);
     font-size: 15px;
     line-height: 1;
     color: var(--blue);
@@ -693,6 +696,19 @@ input:focus-visible {
 .stepper button:disabled {
     opacity: 0.35;
     cursor: default;
+}
+
+/* ＋−ボタンは青の淡い背景で押せることを示す。押した時は少し濃く、押せない時は灰色 */
+.stepper button:not(:disabled):active,
+.round-btn:not(:disabled):active {
+    background: var(--btn-bg-active);
+}
+
+.stepper button:disabled,
+.round-btn:disabled {
+    border-color: var(--line);
+    background: var(--track);
+    color: var(--muted);
 }
 
 .stepper input {
@@ -903,8 +919,9 @@ input[type="range"]::-webkit-slider-thumb {
     flex: none;
     width: 36px;
     height: 36px;
-    border: 1px solid var(--line);
+    border: 1px solid var(--btn-line);
     border-radius: 50%;
+    background: var(--btn-bg);
     font-size: 18px;
     line-height: 1;
     color: var(--blue);
@@ -915,7 +932,12 @@ input[type="range"]::-webkit-slider-thumb {
     cursor: default;
 }
 
-.remove-btn {
+/* 行を消す−は、値を下げる−と見分けるため赤の淡い背景にする */
+.remove-btn,
+.round-btn[data-remove] {
+    --btn-bg: #fdecec;
+    --btn-line: #f1c4c4;
+    --btn-bg-active: #f8d4d4;
     color: var(--red);
 }
 
