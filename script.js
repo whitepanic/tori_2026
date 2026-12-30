@@ -11,7 +11,8 @@ const init = () => {
     const DETAIL_ASSETS = {
         toushin: { label: '投信', ratio: 60, yield: null },
         pig: { label: '🐷株', ratio: 22, yield: 8 },
-        panda: { label: '🐼株', ratio: 11, yield: null }
+        panda: { label: '🐼株', ratio: 11, yield: null },
+        bond: { label: '債券', ratio: 0, yield: 3 }
     };
     const DETAIL_KEYS = Object.keys(DETAIL_ASSETS);
     const DETAIL_MAX = 99;
@@ -27,18 +28,20 @@ const init = () => {
     const getExtraName = (extra, index) => extra.name || `追加${index + 1}`;
     const DEFAULT_BIRTHDATE = '1982-07-28';
     const DEFAULT_ASSETS = [1.2, 1.5, 2.0];
+    // 資産(億円)の小数の桁数。2にすると1.25億円のように入れられる (入力欄の幅は style.css の --top-input-width)
+    const ASSET_DECIMALS = 1;
     const LIMITS = {
         asset: { min: 1, max: 3, init: 1.5 },
         period: { min: 80, max: 99, init: 80 },
         final: { min: 0.3, max: 2, init: 0.3 }, // 億円
         yield: { min: 3, max: 9, init: 5 },
-        inflation: { min: 0, max: 9.9, init: 2 },
+        inflation: { min: 0, max: 9, init: 2 },
         pension: { min: 20, max: 99, init: 20 },
         nisa: { min: 3600, max: 9999, init: 3600 },
         principal: { min: 0, max: 99999, init: 5000 }, // NISA外元本額(万円)
         // 不動産と負債は純資産の表示だけに使い、計算には入れない (万円)
-        realty: { min: 0, max: 99999, init: 6000 },
-        debt: { min: 0, max: 99999, init: 2900 },
+        realty: { min: 0, max: 9999, init: 6000 },
+        debt: { min: 0, max: 9999, init: 2900 },
         // 不動産の年間の値下がり率(%)と負債の毎月の減少額(万円)。計算開始年がオンのとき、純資産の表示にだけ使う
         realtyDown: { min: 0, max: 9, init: 2 },
         debtDown: { min: 0, max: 99, init: 10 },
@@ -143,8 +146,9 @@ const init = () => {
         if (['loan', 'principal', 'realty', 'debt', 'debtDown', 'realtyDown'].includes(key)) rounded = Math.round(num);
         if (key === 'final') rounded = Math.round(num * 10) / 10;
         if (key === 'period') rounded = Math.trunc(num);
-        if (key === 'asset') rounded = Math.round(num * 100) / 100;
-        if (['yield', 'inflation'].includes(key)) rounded = Math.round(num * 10) / 10;
+        if (key === 'asset') rounded = Math.round(num * 10 ** ASSET_DECIMALS) / 10 ** ASSET_DECIMALS;
+        if (key === 'yield') rounded = Math.round(num);
+        if (key === 'inflation') rounded = Math.round(num);
         return Math.min(LIMITS[key].max, Math.max(LIMITS[key].min, rounded));
     };
 
@@ -321,16 +325,16 @@ const init = () => {
         return [
             { man: nisaMan, yield: detail.toushin.yield, taxable: false },
             { man: toushinMan - nisaMan, yield: detail.toushin.yield, taxable: true },
-            ...['pig', 'panda'].map((key) => ({ man: baseMan * detail[key].ratio / 100, yield: detail[key].yield, taxable: true })),
+            ...['pig', 'panda', 'bond'].map((key) => ({ man: baseMan * detail[key].ratio / 100, yield: detail[key].yield, taxable: true })),
             { man: baseMan * getCashRatio(detail) / 100, yield: 0, taxable: false },
             ...detail.extras.map(({ amount, yield: rate }) => ({ man: amount, yield: rate, taxable: true }))
         ];
     };
-    // 課税されるのは、NISA枠を超えた投信と株、追加の資産。現金とNISA枠内の投信は非課税
+    // 課税されるのは、NISA枠を超えた投信と株・債券、追加の資産。現金とNISA枠内の投信は非課税
     const getTaxableRatio = (p, { baseMan, extrasMan, totalMan }) => {
         if (!p.detail.on) return Math.max(0, 1 - common.nisa / totalMan);
         const toushinMan = baseMan * p.detail.toushin.ratio / 100;
-        const stocksMan = baseMan * (p.detail.panda.ratio + p.detail.pig.ratio) / 100;
+        const stocksMan = baseMan * (p.detail.panda.ratio + p.detail.pig.ratio + p.detail.bond.ratio) / 100;
         return (toushinMan - Math.min(common.nisa, toushinMan) + stocksMan + extrasMan) / totalMan;
     };
 
@@ -543,7 +547,7 @@ const init = () => {
 ・年金と🐷🐼の収入は手取り額として扱い、税金を引かない
 
 [ 税率 ]
-・${detail.on ? '開始時点の' : ''}課税対象の割合: ${(taxableRatio * 100).toFixed(2)}% (${detail.on ? '投信のNISA枠を超える分と株と追加。現金は非課税' : '資産のうちNISA枠を超える分'}) = ${Math.round(taxableMan).toLocaleString()}万円
+・${detail.on ? '開始時点の' : ''}課税対象の割合: ${(taxableRatio * 100).toFixed(2)}% (${detail.on ? '投信のNISA枠を超える分と株・債券と追加。現金は非課税' : '資産のうちNISA枠を超える分'}) = ${Math.round(taxableMan).toLocaleString()}万円
 ・税金は課税対象の利益分だけ: 取り崩す課税対象 × 利益の割合 × 20.315%
 ・開始時点の利益の割合: 1 - 元本${Math.round(Math.min(principalMan, taxableMan)).toLocaleString()}万円 ÷ ${Math.round(taxableMan).toLocaleString()}万円 = ${(gainRatio * 100).toFixed(2)}%
 ・開始時点の実質税率: ${(taxableRatio * 100).toFixed(2)}% × ${(gainRatio * 100).toFixed(2)}% × 20.315% = ${(taxRate * 100).toFixed(2)}%
@@ -763,8 +767,8 @@ const init = () => {
         withdrawalChart.render();
     };
 
-    // 資産運用詳細の割合を、全体を100%とした1本のバーで示す
-    const ALLOC_COLORS = { toushin: 'var(--blue)', pig: 'var(--orange)', panda: 'var(--green)', cash: '#aab4c2' };
+    // 個別資産運用の割合を、全体を100%とした1本のバーで示す
+    const ALLOC_COLORS = { toushin: 'var(--blue)', pig: 'var(--orange)', panda: 'var(--green)', bond: '#0f8b8d', cash: '#aab4c2' };
     // 追加の資産は、行の順に決まった色を使う (最大5件)
     const ALLOC_EXTRA_COLORS = ['#6b3fa0', '#c2185b', '#8d5524', '#b8860b', '#455a64'];
     const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -785,7 +789,7 @@ const init = () => {
         }).filter(({ man }) => man > 0) : [];
         const all = [...items, ...extras];
         const total = all.reduce((sum, { ratio }) => sum + ratio, 0) || 100;
-        // 資産運用詳細がオンのときだけ表示する
+        // 個別資産運用がオンのときだけ表示する
         $('alloc').hidden = !detail.on;
         const swatch = ({ key, extra, color }) => extra ? `class="alloc-extra" style="--c:${color}"` : `style="background:${ALLOC_COLORS[key]}"`;
         $('alloc-tip').hidden = true;
@@ -1038,9 +1042,8 @@ const init = () => {
         $('detail-on').checked = detail.on;
         $('detail-extra-add').hidden = !detail.on;
         $('detail-rows').hidden = !detail.on;
-        $('yield-field').classList.toggle('excluded', detail.on);
-        $('yield-input').disabled = detail.on;
-        $('yield-slider').disabled = detail.on;
+        // 個別資産運用がONの間は内訳ごとの年利を使うので、メインの年利の行を隠す (値は残る)
+        $('yield-field').hidden = detail.on;
         DETAIL_KEYS.forEach((key) => {
             const row = $('detail-rows').querySelector(`[data-key="${key}"]`);
             row.querySelectorAll('input').forEach((input) => {
@@ -1070,6 +1073,9 @@ const init = () => {
         saveState();
         render();
     };
+
+    $('asset-input').maxLength = ASSET_DECIMALS + 2;
+    $('asset-slider').step = String(10 ** -ASSET_DECIMALS);
 
     FIELDS.forEach((key) => {
         const numInput = $(`${key}-input`);

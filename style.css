@@ -8,6 +8,12 @@
     --orange: #bf4a05;
     --red: #c62828;
     --green: #0f766e;
+    --btn-bg: #e8effb;
+    --btn-line: #c3d3ee;
+    --btn-bg-active: #cfdcf4;
+    /* stepperの＋−の色。この1つを変えれば背景と枠も合わせて変わる */
+    --stepper-color: #0f766e;
+    --top-input-width: 48px;
 }
 
 * {
@@ -278,7 +284,7 @@ input:focus-visible {
     flex-direction: column;
 }
 
-/* 資産運用詳細の割合 (全体を100%とした1本のバー) */
+/* 個別資産運用の割合 (全体を100%とした1本のバー) */
 .alloc {
     margin-bottom: 10px;
 }
@@ -490,9 +496,37 @@ input:focus-visible {
     width: 54px;
 }
 
+/* 資産と年利の入力欄は同じ幅にしてスライダーの開始位置をそろえる。資産を小数2桁にするなら54px */
+#asset-input,
+#yield-input {
+    width: var(--top-input-width);
+}
+
 /* 2行のスライダーの開始位置を揃える */
 .field-inline .field-value span {
     width: 30px;
+}
+
+/* その他の中の物価と最終残高は、入力欄を桁数の幅にし、名前と値の幅をそろえてスライダーの開始位置を合わせる */
+#others .field-inline > label {
+    width: 88px;
+}
+
+#others .field-inline .field-value {
+    width: 82px;
+    justify-content: flex-end;
+}
+
+#others .field-inline .field-value input[maxlength="1"] {
+    width: 34px;
+}
+
+#others .field-inline .field-value input[maxlength="3"] {
+    width: 48px;
+}
+
+#yield-field[hidden] {
+    display: none;
 }
 
 .field-inline input[type="range"] {
@@ -671,6 +705,9 @@ input:focus-visible {
 }
 
 .stepper {
+    --btn-bg: color-mix(in srgb, var(--stepper-color) 11%, #fff);
+    --btn-line: color-mix(in srgb, var(--stepper-color) 30%, #fff);
+    --btn-bg-active: color-mix(in srgb, var(--stepper-color) 24%, #fff);
     display: inline-flex;
     align-items: center;
     width: 78px;
@@ -682,17 +719,30 @@ input:focus-visible {
 .stepper button {
     width: 20px;
     height: 28px;
-    border: 1px solid var(--line);
+    border: 1px solid var(--btn-line);
     border-radius: 6px;
-    background: #fff;
+    background: var(--btn-bg);
     font-size: 15px;
     line-height: 1;
-    color: var(--blue);
+    color: var(--stepper-color);
 }
 
 .stepper button:disabled {
     opacity: 0.35;
     cursor: default;
+}
+
+/* ＋−ボタンは淡い背景で押せることを示す。押した時は少し濃く、押せない時は灰色 */
+.stepper button:not(:disabled):active,
+.round-btn:not(:disabled):active {
+    background: var(--btn-bg-active);
+}
+
+.stepper button:disabled,
+.round-btn:disabled {
+    border-color: var(--line);
+    background: var(--track);
+    color: var(--muted);
 }
 
 .stepper input {
@@ -833,7 +883,6 @@ input:focus-visible {
     width: 36px;
 }
 
-.field:not(.field-inline) .field-value input[maxlength="1"],
 .field:not(.field-inline) .field-value input[maxlength="2"] {
     width: 46px;
 }
@@ -904,8 +953,9 @@ input[type="range"]::-webkit-slider-thumb {
     flex: none;
     width: 36px;
     height: 36px;
-    border: 1px solid var(--line);
+    border: 1px solid var(--btn-line);
     border-radius: 50%;
+    background: var(--btn-bg);
     font-size: 18px;
     line-height: 1;
     color: var(--blue);
@@ -916,7 +966,12 @@ input[type="range"]::-webkit-slider-thumb {
     cursor: default;
 }
 
-.remove-btn {
+/* 行を消す−は、値を下げる−と見分けるため赤の淡い背景にする */
+.remove-btn,
+.round-btn[data-remove] {
+    --btn-bg: #fdecec;
+    --btn-line: #f1c4c4;
+    --btn-bg-active: #f8d4d4;
     color: var(--red);
 }
 

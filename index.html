@@ -39,7 +39,7 @@
         </div>
 
         <div class="chart">
-            <div class="alloc" id="alloc" aria-label="資産運用詳細の割合">
+            <div class="alloc" id="alloc" aria-label="個別資産運用の割合">
                 <div class="alloc-bar" id="alloc-bar" aria-hidden="true"></div>
                 <div class="alloc-legend" id="alloc-legend"></div>
                 <div class="alloc-tip" id="alloc-tip" role="tooltip" hidden></div>
@@ -61,22 +61,22 @@
                 <div class="field field-inline">
                     <label for="asset-input"><svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M3 10h18M5 6l7-3l7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3"/></svg>資産</label>
                     <div class="field-value">
-                        <input type="text" inputmode="decimal" id="asset-input" maxlength="4" value="1.5">
+                        <input type="text" inputmode="decimal" id="asset-input" maxlength="3" value="1.5">
                         <span>億円</span>
                     </div>
-                    <input type="range" id="asset-slider" aria-label="資産" min="1" max="3" step="0.01" value="1.5">
+                    <input type="range" id="asset-slider" aria-label="資産" min="1" max="3" step="0.1" value="1.5">
                 </div>
                 <div class="field field-inline" id="yield-field">
                     <label for="yield-input"><svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5L5 19"/><path d="M5 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M15 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/></svg>年利</label>
                     <div class="field-value">
-                        <input type="text" inputmode="decimal" id="yield-input" maxlength="3" value="5">
+                        <input type="text" inputmode="numeric" id="yield-input" maxlength="1" value="5">
                         <span>%</span>
                     </div>
                     <input type="range" id="yield-slider" aria-label="年利" min="3" max="9" step="1" value="5">
                 </div>
                 <div class="field detail-box">
                     <div class="detail-switch">
-                        <label class="switch"><span><svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3.2a9 9 0 1 0 10.8 10.8a1 1 0 0 0 -1 -1h-6.8a2 2 0 0 1 -2 -2v-7a.9 .9 0 0 0 -1 -.8"/><path d="M15 3.5a9 9 0 0 1 5.5 5.5h-4.5a1 1 0 0 1 -1 -1v-4.5"/></svg>資産運用詳細</span><input type="checkbox" id="detail-on" role="switch"><i></i></label>
+                        <label class="switch"><span><svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3.2a9 9 0 1 0 10.8 10.8a1 1 0 0 0 -1 -1h-6.8a2 2 0 0 1 -2 -2v-7a.9 .9 0 0 0 -1 -.8"/><path d="M15 3.5a9 9 0 0 1 5.5 5.5h-4.5a1 1 0 0 1 -1 -1v-4.5"/></svg>個別資産運用</span><input type="checkbox" id="detail-on" role="switch"><i></i></label>
                         <button type="button" class="round-btn" id="detail-extra-add" aria-label="追加の資産を足す" hidden>＋</button>
                     </div>
                     <div class="detail-rows" id="detail-rows" hidden>
@@ -102,6 +102,12 @@
                             <div class="stepper" data-field="ratio"><button type="button" data-step="-1" aria-label="🐼株の割合を1下げる">−</button><input type="text" inputmode="numeric" maxlength="2" data-field="ratio" aria-label="🐼株の割合"><span>%</span><button type="button" data-step="1" aria-label="🐼株の割合を1上げる">＋</button></div>
                             <span class="detail-amount"></span>
                             <div class="stepper" data-field="yield"><button type="button" data-step="-1" aria-label="🐼株の年利を1下げる">−</button><input type="text" inputmode="numeric" maxlength="2" data-field="yield" aria-label="🐼株の年利"><span>%</span><button type="button" data-step="1" aria-label="🐼株の年利を1上げる">＋</button></div>
+                        </div>
+                        <div class="detail-row" data-key="bond">
+                            <span class="detail-label">債券</span>
+                            <div class="stepper" data-field="ratio"><button type="button" data-step="-1" aria-label="債券の割合を1下げる">−</button><input type="text" inputmode="numeric" maxlength="2" data-field="ratio" aria-label="債券の割合"><span>%</span><button type="button" data-step="1" aria-label="債券の割合を1上げる">＋</button></div>
+                            <span class="detail-amount"></span>
+                            <div class="stepper" data-field="yield"><button type="button" data-step="-1" aria-label="債券の年利を1下げる">−</button><input type="text" inputmode="numeric" maxlength="2" data-field="yield" aria-label="債券の年利"><span>%</span><button type="button" data-step="1" aria-label="債券の年利を1上げる">＋</button></div>
                         </div>
                         <div class="detail-row">
                             <span class="detail-label">現金</span>
@@ -187,7 +193,7 @@
                     <div class="field field-inline">
                         <label for="inflation-input"><svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6 -6l4 4l8 -8"/><path d="M14 7h7v7"/></svg>物価</label>
                         <div class="field-value">
-                            <input type="text" inputmode="decimal" id="inflation-input" maxlength="3" value="2">
+                            <input type="text" inputmode="numeric" id="inflation-input" maxlength="1" value="2">
                             <span>%</span>
                         </div>
                         <input type="range" id="inflation-slider" aria-label="物価上昇率" min="0" max="3" step="1" value="2">
@@ -201,13 +207,11 @@
                             </div>
                         </div>
                     </div>
-                    <div class="field">
-                        <div class="field-head">
-                            <label for="final-input"><svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9z"/><path d="M5 21v-7"/></svg>最終残高</label>
-                            <div class="field-value">
-                                <input type="text" inputmode="decimal" id="final-input" maxlength="3" value="0.3">
-                                <span>億円</span>
-                            </div>
+                    <div class="field field-inline">
+                        <label for="final-input"><svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9z"/><path d="M5 21v-7"/></svg>最終残高</label>
+                        <div class="field-value">
+                            <input type="text" inputmode="decimal" id="final-input" maxlength="3" value="0.3">
+                            <span>億円</span>
                         </div>
                         <input type="range" id="final-slider" aria-label="最終残高" min="0.3" max="2" step="0.1" value="0.3">
                     </div>
@@ -243,7 +247,7 @@
                             <label for="realty-input"><svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/></svg>不動産</label>
                             <div class="field-value field-down"><input type="text" inputmode="numeric" id="realtyDown-input" maxlength="1" value="2" aria-label="不動産の年間の値下がり率"><span>%/年</span></div>
                             <div class="field-value">
-                                <input type="text" inputmode="numeric" id="realty-input" maxlength="5" value="6000">
+                                <input type="text" inputmode="numeric" id="realty-input" maxlength="4" value="6000">
                                 <span>万円</span>
                             </div>
                         </div>
@@ -253,7 +257,7 @@
                             <label for="debt-input"><svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3z"/><path d="M3 10l18 0"/><path d="M7 15l.01 0"/><path d="M11 15l2 0"/></svg>負債</label>
                             <div class="field-value field-down"><input type="text" inputmode="numeric" id="debtDown-input" maxlength="2" value="10" aria-label="負債の毎月の減少額"><span>万円/月</span></div>
                             <div class="field-value">
-                                <input type="text" inputmode="numeric" id="debt-input" maxlength="5" value="2900">
+                                <input type="text" inputmode="numeric" id="debt-input" maxlength="4" value="2900">
                                 <span>万円</span>
                             </div>
                         </div>
