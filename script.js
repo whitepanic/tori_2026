@@ -29,9 +29,9 @@ const init = () => {
     const DEFAULT_BIRTHDATE = '1982-07-28';
     const DEFAULT_ASSETS = [1.2, 1.5, 2.0];
     // 資産(億円)の小数の桁数。2にすると1.25億円のように入れられる (入力欄の幅は style.css の --top-input-width)
-    const ASSET_DECIMALS = 1;
+    const ASSET_DECIMALS = 2;
     const LIMITS = {
-        asset: { min: 1, max: 3, init: 1.5 },
+        asset: { min: 1, max: 2, init: 1.5 },
         period: { min: 80, max: 99, init: 80 },
         final: { min: 0.3, max: 2, init: 0.3 }, // 億円
         yield: { min: 3, max: 9, init: 5 },

@@ -13,7 +13,7 @@
     --btn-bg-active: #cfdcf4;
     /* stepperの＋−の色。この1つを変えれば背景と枠も合わせて変わる */
     --stepper-color: #0f766e;
-    --top-input-width: 48px;
+    --top-input-width: 54px;
 }
 
 * {

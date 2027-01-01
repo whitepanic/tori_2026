@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>資産運用シミュレーション v5</title>
     <!-- 端末に古いCSSが残らないよう、style.cssの変更時はvも更新する -->
-    <link rel="stylesheet" href="style.css?v=20261229-31">
+    <link rel="stylesheet" href="style.css?v=20270101-1">
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@8.10.1"></script>
 </head>
 
@@ -61,10 +61,10 @@
                 <div class="field field-inline">
                     <label for="asset-input"><svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M3 10h18M5 6l7-3l7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3"/></svg>資産</label>
                     <div class="field-value">
-                        <input type="text" inputmode="decimal" id="asset-input" maxlength="3" value="1.5">
+                        <input type="text" inputmode="decimal" id="asset-input" maxlength="4" value="1.5">
                         <span>億円</span>
                     </div>
-                    <input type="range" id="asset-slider" aria-label="資産" min="1" max="3" step="0.1" value="1.5">
+                    <input type="range" id="asset-slider" aria-label="資産" min="1" max="2" step="0.01" value="1.5">
                 </div>
                 <div class="field field-inline" id="yield-field">
                     <label for="yield-input"><svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5L5 19"/><path d="M5 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M15 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/></svg>年利</label>
