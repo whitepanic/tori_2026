@@ -34,7 +34,7 @@ const init = () => {
         asset: { min: 1, max: 2, init: 1.5 },
         period: { min: 80, max: 99, init: 80 },
         final: { min: 0.3, max: 2, init: 0.3 }, // 億円
-        yield: { min: 3, max: 9, init: 5 },
+        yield: { min: 5, max: 20, init: 7 },
         inflation: { min: 0, max: 9, init: 2 },
         pension: { min: 20, max: 99, init: 20 },
         nisa: { min: 3600, max: 9999, init: 3600 },
@@ -97,7 +97,7 @@ const init = () => {
         panda2: { label: '🐼バイト', icon: '🐼', after: 'panda1', defaults: { on: true, age: 55, income: 10 } }
     };
     const INCOME_KEYS = Object.keys(INCOMES);
-    const START_DEFAULT = { on: false, age: 50 };
+    const START_DEFAULT = { on: true, age: 45 };
     const INCOME_RANGE = { min: 1, max: 99 };
     const INCOME_COLOR = '#0f766e';
     const PENSION_COLOR = '#6b3fa0';
@@ -163,7 +163,8 @@ const init = () => {
     // 収入の年齢は目標年齢を超えてもよい (最後まで続く)
     const getIncomeAgeRange = (common, key) => ({ min: getAgeRange(common, common[INCOMES[key].after]?.age).min, max: AGE_MAX });
 
-    const getStartAgeRange = (common) => ({ min: getAge(common.birthdate), max: common.period - 1 });
+    // 計算開始年は来年の誕生日の年齢から (今の年齢は実績の側に入る)
+    const getStartAgeRange = (common) => ({ min: getAge(common.birthdate) + 1, max: common.period - 1 });
 
     const normalizeExpense = (key, source, common) => {
         const amount = parseFloat(source?.amount);
@@ -285,10 +286,17 @@ const init = () => {
             });
             return pattern;
         });
-        return normalizeState({ active, common, patterns });
+        return normalizeState({ active, common, patterns, start45: saved?.start45 === true });
     };
 
     const state = loadState();
+    // シミュレーションは45歳から始める (一度だけ全ボタンの計算開始年を45歳・オンにする。後から設定で変えられる)
+    if (!state.start45) {
+        state.patterns.forEach((pattern) => { pattern.start = { on: true, age: 45 }; });
+        normalizeState(state);
+        state.start45 = true;
+        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    }
     const { common } = state;
     const current = () => state.patterns[state.active];
     const ownerOf = (key) => key in common ? common : current();
@@ -575,6 +583,95 @@ const init = () => {
         return ages;
     };
 
+    // 各年末の実績 (CSVを読み込んだときだけ)。横の位置はその日の満年齢 (予測と同じ整数の年齢)
+    const HISTORY_COLOR = '#bf4a05';
+    // 実績はこの年齢以降だけを出し、グラフの横軸もここから始める
+    const HISTORY_FROM_AGE = 43;
+    // 最初の点の詳細に並べる前の年の実績は、この年齢まで
+    const HISTORY_DETAIL_FROM_AGE = 38;
+
+    // 過去の実績は、資産推移の月次CSV (Shift_JIS) を読み込み、各年末の合計だけをこの端末に保存する。
+    // この機能を外すときは、このまとまりと index.html の history-field を消す
+    const HISTORY_KEY = 'sim_history';
+    const loadHistoryRows = () => {
+        try {
+            const rows = JSON.parse(localStorage.getItem(HISTORY_KEY));
+            return Array.isArray(rows) ? rows.filter((row) => Array.isArray(row) && /^\d{4}-\d{2}-\d{2}$/.test(row[0]) && Number.isFinite(row[1])) : [];
+        } catch (e) {
+            return [];
+        }
+    };
+    let historyRows = loadHistoryRows();
+    const splitCsvLine = (line) => {
+        const cells = [];
+        let cell = '';
+        let quoted = false;
+        for (let i = 0; i < line.length; i++) {
+            const c = line[i];
+            if (quoted) {
+                if (c === '"' && line[i + 1] === '"') { cell += '"'; i++; }
+                else if (c === '"') quoted = false;
+                else cell += c;
+            } else if (c === '"') quoted = true;
+            else if (c === ',') { cells.push(cell); cell = ''; }
+            else cell += c;
+        }
+        cells.push(cell);
+        return cells;
+    };
+    // 1列目が日付、2列目が合計(円)。年ごとに12月の最後の行を年末の値とする (12月の行がない年は使わない)
+    const parseHistoryCsv = (text) => {
+        const byYear = {};
+        text.split(/\r?\n/).forEach((line) => {
+            const [dateCell, totalCell] = splitCsvLine(line.trim());
+            const m = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec((dateCell || '').trim());
+            const yen = Number(String(totalCell || '').replace(/[,円\s]/g, ''));
+            if (!m || !Number.isFinite(yen) || Number(m[2]) !== 12) return;
+            const date = `${m[1]}-12-${m[3].padStart(2, '0')}`;
+            if (!byYear[m[1]] || byYear[m[1]][0] < date) byYear[m[1]] = [date, Math.round(yen)];
+        });
+        return Object.values(byYear).sort((a, b) => a[0].localeCompare(b[0]));
+    };
+    const renderHistoryStatus = () => {
+        const years = historyRows.map(([d]) => d.slice(0, 4));
+        $('history-status').textContent = years.length ? `${years[0]}〜${years.at(-1)}年末` : '未読込';
+        $('history-clear').hidden = !years.length;
+    };
+    const setupHistory = (onChange) => {
+        renderHistoryStatus();
+        $('history-file').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            const buffer = await file.arrayBuffer();
+            let rows = parseHistoryCsv(new TextDecoder('shift_jis').decode(buffer));
+            if (!rows.length) rows = parseHistoryCsv(new TextDecoder('utf-8').decode(buffer));
+            if (!rows.length) {
+                $('history-status').textContent = '読み込めませんでした';
+                return;
+            }
+            historyRows = rows;
+            try { localStorage.setItem(HISTORY_KEY, JSON.stringify(rows)); } catch (err) {}
+            renderHistoryStatus();
+            onChange();
+        });
+        $('history-clear').addEventListener('click', () => {
+            historyRows = [];
+            localStorage.removeItem(HISTORY_KEY);
+            renderHistoryStatus();
+            onChange();
+        });
+    };
+    const ageOnDate = (date) => {
+        const [by, bm, bd] = common.birthdate.split('-').map(Number);
+        const [dy, dm, dd] = date.split('-').map(Number);
+        return dy - by - (dm < bm || (dm === bm && dd < bd) ? 1 : 0);
+    };
+    const getHistory = (baseAge) => historyRows
+        .map(([date, yen]) => ({ date, x: ageOnDate(date), y: yen / 100000000 }))
+        .filter(({ x, y }) => Number.isFinite(x) && Number.isFinite(y) && x >= HISTORY_FROM_AGE && x <= baseAge)
+        .sort((a, b) => a.x - b.x);
+
     // 縦軸の数字と余白を除いた幅
     const getPlotWidth = () => $('chart-withdrawal').clientWidth - 60;
     const estimateTextWidth = (text) => [...text].reduce((sum, char) => sum + (char.charCodeAt(0) < 256 ? 8 : 13), 0);
@@ -615,19 +712,25 @@ const init = () => {
         const diff = Math.round((data[i] - data[i - 1]) * 1000000) / 100;
         const [sign, tone] = diff > 0 ? ['+ ', 'up'] : diff < 0 ? ['- ', 'down'] : ['', ''];
         const amount = ceilMan(Math.abs(diff)).toLocaleString('ja-JP');
-        return `<div class="year-diff ${tone}">(前年比 ${sign}${amount}万円)</div>`;
+        // 実績と同じく上昇率も出す (前年が0なら出さない)
+        const pct = data[i - 1] > 0 ? ` / ${sign}${Math.abs((data[i] / data[i - 1] - 1) * 100).toFixed(1)}%` : '';
+        return `<div class="year-diff ${tone}">(前年比 ${sign}${amount}万円${pct})</div>`;
     };
 
-    const renderChart = (data, flows, baseAge, targetAge, pensionAmt, incomes, expenses, loan) => {
-        const yMax = Math.ceil(Math.max(...data) * 10 - 0.001) / 10;
+    const renderChart = (data, flows, baseAge, targetAge, pensionAmt, incomes, expenses, loan, history) => {
+        const values = [...data, ...history.map(({ y }) => y)];
+        const yMax = Math.ceil(Math.max(...values) * 10 - 0.001) / 10;
         // 推移が見えるよう、縦軸は0ではなく最低残高の少し下から始める
-        const yMin = Math.max(0, Math.floor(Math.min(...data) * 10 - 1) / 10);
+        const yMin = Math.max(0, Math.floor(Math.min(...values) * 10 - 1) / 10);
+        // 実績があれば、その最初の年齢から横軸を始める (目盛りが整数の年齢に乗るよう整数にそろえる)
+        const minX = history.length ? Math.min(baseAge, HISTORY_FROM_AGE) : baseAge;
         // 出来事が集まる60歳までを広く見せるため、60歳以降は1年の幅を狭める
         const compressed = baseAge < 60 && targetAge > 60;
         const toX = (age) => compressed && age > 60 ? 60 + (age - 60) * SENIOR_YEAR_WIDTH : age;
         const toAge = (x) => compressed && x > 60 ? 60 + (x - 60) / SENIOR_YEAR_WIDTH : x;
         const maxX = toX(targetAge);
         const axisAges = getAxisAges(baseAge, targetAge, toX);
+        if (minX < baseAge) axisAges.push(minX);
         const showPension = baseAge <= 60 && targetAge >= 60;
 
         const events = incomes.map(({ icon, to, amount, age }) => ({
@@ -656,16 +759,31 @@ const init = () => {
             return data[i] + (data[i + 1] - data[i]) * (x - baseAge - i);
         };
 
-        const ageLabels = placeEventAges(events, axisAges, (age) => (toX(age) - baseAge) / (maxX - baseAge));
+        const ageLabels = placeEventAges(events, axisAges, (age) => (toX(age) - minX) / (maxX - minX));
+        const historyPoints = history.map(({ x, y }) => ({ x: Math.max(x, minX), y }));
+        // 実績の最後の点から、予測の最初の点まで必ず線をつなぐ (前年比は開始年齢の前年の実績があるときだけ出す)
+        const lastActual = history.length && history.at(-1).x === baseAge - 1 ? history.at(-1) : null;
+        if (history.length) historyPoints.push({ x: toX(baseAge), y: data[0] });
+        const firstDiffLine = () => {
+            if (!lastActual) return '';
+            const diff = Math.round((data[0] - lastActual.y) * 1000000) / 100;
+            const pct = (data[0] / lastActual.y - 1) * 100;
+            const [sign, tone] = diff > 0 ? ['+ ', 'up'] : diff < 0 ? ['- ', 'down'] : ['', ''];
+            return `<div class="year-diff ${tone}">(前年比 ${sign}${ceilMan(Math.abs(diff)).toLocaleString('ja-JP')}万円 / ${sign}${Math.abs(pct).toFixed(1)}%)</div>`;
+        };
 
         const options = {
-            series: [{ name: '資産残高', data: data.map((y, i) => ({ x: toX(baseAge + i), y })) }],
+            series: [
+                // 種類をそろえないとApexChartsが混合グラフとして扱い、点の上でしかツールチップを出さない
+                { name: '資産残高', data: data.map((y, i) => ({ x: toX(baseAge + i), y })) },
+                { name: '実績', data: historyPoints }
+            ],
             xaxis: {
                 type: 'numeric',
-                min: baseAge,
+                min: minX,
                 max: maxX,
                 // 0.1刻みにすると、60歳の前後どちらも整数の年齢が目盛りに乗る
-                tickAmount: Math.round((maxX - baseAge) * (compressed ? 10 : 1)),
+                tickAmount: Math.round((maxX - minX) * (compressed ? 10 : 1)),
                 labels: {
                     rotate: 0,
                     hideOverlappingLabels: false,
@@ -702,7 +820,7 @@ const init = () => {
                 })),
                 // 年齢が近くてもラベルが重ならないよう、1件ごとに段をずらす
                 xaxis: [...events.map(({ x, text, color }, i) => {
-                    const left = (toX(x) - baseAge) / (maxX - baseAge) * getPlotWidth();
+                    const left = (toX(x) - minX) / (maxX - minX) * getPlotWidth();
                     const alignEnd = left + estimateTextWidth(text) > getPlotWidth();
                     return {
                         x: toX(x),
@@ -731,16 +849,62 @@ const init = () => {
                         borderWidth: 0,
                         style: { color, background: 'transparent', fontSize: '12px', fontWeight: 700 }
                     }
-                })), ...(compressed ? [{ x: 60, x2: maxX, fillColor: PENSION_COLOR, opacity: 0.2, borderColor: 'transparent' }] : [])],
-                points: events.map(({ x, color }) => ({
+                }))],
+                points: [...events.map(({ x, color }) => ({
                     x: toX(x),
                     y: balanceAt(x),
                     marker: { size: 5, fillColor: color, strokeColor: color }
-                }))
+                })), ...historyPoints.slice(0, history.length).map(({ x, y }) => ({
+                    x, y,
+                    marker: { size: 5, fillColor: HISTORY_COLOR, strokeColor: HISTORY_COLOR }
+                })), ...[[toX(baseAge), data[0]], [maxX, data.at(-1)]].map(([x, y]) => ({
+                    x, y,
+                    marker: { size: 5, fillColor: '#1f5fbf', strokeColor: '#1f5fbf' }
+                })), ...(history.length ? [{
+                    x: historyPoints[0].x,
+                    y: historyPoints[0].y,
+                    marker: { size: 0 },
+                    label: { text: '実績', borderWidth: 0, textAnchor: 'start', offsetX: 2, offsetY: -4, style: { color: HISTORY_COLOR, background: 'transparent', fontSize: '12px', fontWeight: 700 } }
+                }] : [])]
             },
             tooltip: {
-                custom: ({ dataPointIndex }) =>
-                    `<div class="chart-tip">${baseAge + dataPointIndex}歳　${data[dataPointIndex].toFixed(2)}億円${yearDiffLine(data, dataPointIndex)}${dataPointIndex ? yearFlowLines(flows[dataPointIndex - 1]) : ''}</div>`
+                shared: false,
+                intersect: false,
+                custom: ({ seriesIndex, dataPointIndex }) => {
+                    // つなぎの点は予測の最初の点として出す
+                    if (seriesIndex === 1 && dataPointIndex >= history.length) {
+                        seriesIndex = 0;
+                        dataPointIndex = 0;
+                    }
+                    if (seriesIndex === 1) {
+                        const { date, y } = history[dataPointIndex];
+                        const month = Number(date.slice(5, 7));
+                        // その日の満年齢 (生年月日から)
+                        const [by, bm, bd] = common.birthdate.split('-').map(Number);
+                        const [dy, dm, dd] = date.split('-').map(Number);
+                        const age = dy - by - (dm < bm || (dm === bm && dd < bd) ? 1 : 0);
+                        // 前年比 (1つ前の実績との差と上昇率)。前年の実績がない点は出さない
+                        const allHistory = historyRows;
+                        const diffOf = (d) => {
+                            const i = allHistory.findIndex(([x]) => x === d);
+                            if (i <= 0 || !allHistory[i - 1][1]) return '';
+                            const prev = allHistory[i - 1][1];
+                            const cur = allHistory[i][1];
+                            const diff = (cur - prev) / 10000;
+                            const pct = (cur / prev - 1) * 100;
+                            const [sign, tone] = diff > 0 ? ['+ ', 'up'] : diff < 0 ? ['- ', 'down'] : ['', ''];
+                            return ` <span class="year-diff ${tone}">(前年比 ${sign}${ceilMan(Math.abs(diff)).toLocaleString('ja-JP')}万円 / ${sign}${Math.abs(pct).toFixed(1)}%)</span>`;
+                        };
+                        // 最初の点 (43歳) には、グラフに出さない前の年の実績も新しい順に並べる
+                        const ageOf = (d) => { const [ey, em, ed] = d.split('-').map(Number); return ey - by - (em < bm || (em === bm && ed < bd) ? 1 : 0); };
+                        const earlier = dataPointIndex === 0 ? historyRows
+                            .filter(([d]) => d < date && ageOf(d) >= HISTORY_DETAIL_FROM_AGE)
+                            .sort((a, b) => b[0].localeCompare(a[0]))
+                            .map(([d, yen]) => `<div>${ageOf(d)}歳　${(yen / 100000000).toFixed(2)}億円${diffOf(d)}</div>`).join('') : '';
+                        return `<div class="chart-tip">${age}歳　${y.toFixed(2)}億円${diffOf(date)}${earlier ? `<div class="year-flow year-past">${earlier}</div>` : ''}</div>`;
+                    }
+                    return `<div class="chart-tip">${baseAge + dataPointIndex}歳　${data[dataPointIndex].toFixed(2)}億円${dataPointIndex ? yearDiffLine(data, dataPointIndex) : firstDiffLine()}${dataPointIndex ? yearFlowLines(flows[dataPointIndex - 1]) : ''}</div>`;
+                }
             }
         };
 
@@ -758,10 +922,11 @@ const init = () => {
                 animations: { enabled: false },
                 zoom: { enabled: false }
             },
-            colors: ['#1f5fbf'],
+            colors: ['#1f5fbf', HISTORY_COLOR],
             dataLabels: { enabled: false },
-            stroke: { curve: 'straight', width: 2.5 },
-            fill: { type: 'solid', opacity: 0.12 },
+            legend: { show: false },
+            stroke: { curve: 'straight', width: [2.5, 2] },
+            fill: { type: 'solid', opacity: [0.12, 0] },
             grid: { borderColor: '#dde2e9', padding: { left: 8, right: 14, top: 0, bottom: 14 } }
         });
         withdrawalChart.render();
@@ -1001,7 +1166,7 @@ const init = () => {
         const balances = simulateBalances(plan, selected.rate, selected.living, flows).map((balance) => balance / 10000);
         $('head-warning').hidden = selected.net >= 1 && balances.every((balance) => balance >= 0);
         const data = balances.map((balance) => Math.max(0, balance));
-        renderChart(data, flows, baseAge, baseAge + periodYears, common.pension, incomes, expenses, plan.loan);
+        renderChart(data, flows, baseAge, baseAge + periodYears, common.pension, incomes, expenses, plan.loan, getHistory(baseAge));
         renderDetail(p);
         renderAlloc(p);
         renderStart(startMonth);
@@ -1299,6 +1464,7 @@ const init = () => {
     });
     window.matchMedia('(min-width: 1000px)').addEventListener('change', closeAll);
 
+    setupHistory(render);
     fillInputs();
     render();
     saveState();
