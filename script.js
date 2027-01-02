@@ -96,7 +96,7 @@ const init = () => {
     const PATTERN_FIELDS = FIELDS.filter((key) => !COMMON_FIELDS.includes(key));
     // afterの収入が終わった翌月から始まる
     const INCOMES = {
-        fire1: { label: '🐷メイン', icon: '🐷', after: null, defaults: { on: true, age: 46, income: 60 } },
+        fire1: { label: '🐷メイン', icon: '🐷', after: null, defaults: { on: true, age: 48, income: 60 } },
         fire2: { label: '🐷バイト', icon: '🐷', after: 'fire1', defaults: { on: true, age: 55, income: 10 } },
         panda1: { label: '🐼メイン', icon: '🐼', after: null, defaults: { on: true, age: 49, income: 30 } },
         panda2: { label: '🐼バイト', icon: '🐼', after: 'panda1', defaults: { on: true, age: 55, income: 10 } }
@@ -402,7 +402,7 @@ const init = () => {
         // 課税口座の元本。税金は課税口座の利益の割合にだけかかる
         let principal = Math.min(plan.principalMan, taxableTotal());
         const balances = [total()];
-        let flow = { income: 0, pension: 0, part: 0, returns: 0, spending: 0 };
+        let flow = { income: 0, pension: 0, part: 0, returns: 0, spending: 0, housing: 0 };
 
         for (let month = 0; month < plan.periodMonths; month++) {
             const priceLevel = getPriceLevel(plan.inflation, month);
@@ -418,6 +418,7 @@ const init = () => {
             // 収入のうちのバイト。グラフで仕事と色を分けるのに使う
             plan.incomes.forEach((item) => { if (item.name.endsWith('バイト') && isActive(item, month)) flow.part += item.amount * (item.indexed ? priceLevel : 1); });
             flow.spending += spending + payment;
+            flow.housing += payment;
             buckets.forEach((bucket) => {
                 flow.returns += bucket.man * bucket.r;
                 bucket.man *= 1 + bucket.r;
@@ -443,7 +444,7 @@ const init = () => {
             if (yearTotal > 0) buckets.forEach((bucket, i) => { bucket.man = yearTotal * weights[i]; });
             balances.push(yearTotal);
             flows?.push(flow);
-            flow = { income: 0, pension: 0, part: 0, returns: 0, spending: 0 };
+            flow = { income: 0, pension: 0, part: 0, returns: 0, spending: 0, housing: 0 };
         }
         return balances;
     };
@@ -739,7 +740,8 @@ const init = () => {
         const lines = [
             `収入: ${both(flow.income + flow.returns)}`,
             `<span class="up">(不労所得: +月${man(flow.returns / 12)})</span>`,
-            `支出: ${both(flow.spending)}`
+            `支出: ${both(flow.spending)}`,
+            ...(flow.housing ? [`<span>(うち住宅ローン: 月${man(flow.housing / 12)})</span>`] : [])
         ];
         return `<div class="year-flow">${lines.map((line) => `<div>${line}</div>`).join('')}</div>`;
     };
@@ -993,7 +995,7 @@ const init = () => {
     };
     const isFlat = CHART_STYLE === 'phase';
     const isStage = CHART_STYLE === 'stage' || isFlat;
-    const FLAT_COLORS = { work: '#12806f', part: '#3f7fd6', pension: '#8a63c9', none: '#6f7d92', past: '#e58a4e', returns: '#6fa3ea', spent: '#dd5138' };
+    const FLAT_COLORS = { work: '#12806f', part: '#3f7fd6', pension: '#8a63c9', none: '#6f7d92', past: '#e58a4e', returns: '#6fa3ea', spent: '#dd5138', housing: '#f0b429' };
     // 時期の背景はごく薄く塗り、名前だけ濃い色で書く
     const PHASE_OPACITY = 0.14;
     const PHASE_TEXT_COLORS = { work: INCOME_COLOR, part: '#1f5fbf', pension: PENSION_COLOR, none: '#566173' };
@@ -1242,10 +1244,9 @@ const init = () => {
             const perMan = (floor - 4 - flowTop) / (maxIn + maxOut);
             const zero = flowTop + maxIn * perMan;
             const legend = isFlat
-                ? [[FLAT_COLORS.work, '仕事'], [FLAT_COLORS.part, 'バイト'], [FLAT_COLORS.pension, '年金'], [FLAT_COLORS.returns, '不労所得'], [FLAT_COLORS.spent, '支出']]
+                ? [[FLAT_COLORS.work, '仕事'], [FLAT_COLORS.part, 'バイト'], [FLAT_COLORS.pension, '年金'], [FLAT_COLORS.returns, '不労所得'], [FLAT_COLORS.spent, '支出'], ...(monthly.some(({ housing }) => housing) ? [[FLAT_COLORS.housing, '住宅ローン']] : [])]
                 : [['#0f766e', '仕事'], ['#3f7fd6', 'バイト'], [PENSION_COLOR, '年金'], ['#5b8cd9', '不労所得'], ['#c62828', '支出']];
-            svg += text(0, legendY, W < 339 ? '月平均の出入り' : '月平均の出入り(万円)', { color: '#1a2230', size: 11, weight: 600, anchor: 'start' });
-            let legendX = W < 339 ? 86 : W < 420 ? 116 : 126;
+            let legendX = 4;
             legend.forEach(([color, label]) => {
                 svg += (isFlat ? `<rect x="${legendX - 4}" y="${r(legendY - 8)}" width="9" height="9" rx="2" fill="${color}"/>` : `<circle cx="${legendX}" cy="${r(legendY - 4)}" r="4" fill="${color}"/>`) + text(legendX + 8, legendY, label, { size: 11, anchor: 'start' });
                 legendX += label.length * 11 + (W < 420 ? 18 : 22);
@@ -1263,7 +1264,7 @@ const init = () => {
             const bar = (px, from, to, width, tone, rounded) => isFlat
                 ? `<rect x="${r(px - width / 2)}" y="${r(Math.min(from, to))}" width="${r(width)}" height="${r(Math.abs(from - to))}" rx="${r(Math.min(2, width / 3))}" fill="${FLAT_COLORS[tone === 'earned' ? 'work' : tone]}"/>`
                 : pole(px, from, to, width, tone, rounded);
-            monthly.forEach(({ income, pension, part = 0, returns, spending }, i) => {
+            monthly.forEach(({ income, pension, part = 0, returns, spending, housing }, i) => {
                 const age = baseAge + i + 1;
                 const px = toX(age);
                 const width = widthOf(age);
@@ -1277,7 +1278,10 @@ const init = () => {
                 const partTop = middle - Math.max(0, worked) - (parted >= 1 ? parted : 0);
                 if (parted >= 1) svg += bar(px, middle - Math.max(0, worked) - 1, partTop, width, 'part', pensioned < 1);
                 if (pensioned >= 1) svg += bar(px, partTop - 1, partTop - pensioned, width, 'pension');
-                svg += bar(px, zero, zero + spending * perMan, width, 'spent');
+                // 平面では毎月同じ額の住宅ローンを支出の一番上に、黄色で分けて描く
+                const housed = isFlat ? housing * perMan : 0;
+                svg += bar(px, zero + housed, zero + spending * perMan, width, 'spent');
+                if (housed > 0) svg += bar(px, zero, zero + housed, width, 'housing');
             });
             svg += `<rect x="${left - 3}" y="${r(zero - 1.5)}" width="${r(W - left + 3)}" height="3" rx="1.5" fill="${isFlat ? '#7b8798' : '#aab4c2'}"/>`;
             if (isFlat) {
@@ -1332,7 +1336,7 @@ const init = () => {
                 // 2つ並べても、文字の幅 (左右の余白24pxを除いた分) を超えない大きさにする
                 const size = clamp(Math.floor((tip.clientWidth - 24 - 6) / 2), 24, TIP_GIF_SIZE);
                 tip.firstElementChild.insertAdjacentHTML('beforeend', `<div class="tip-gifs">${TIP_GIFS.map((gif) =>
-                    `<img src="gif/${getTipGifKind(gif, pillar.age)}_${gif.who}.gif" alt="${gif.alt}" style="width:${size}px;height:${size}px">`).join('')}</div>`);
+                    `<img src="gif/${getTipGifKind(gif, pillar.age)}_${gif.who}.gif?v=20270102-2" alt="${gif.alt}" style="width:${size}px;height:${size}px">`).join('')}</div>`);
             }
             // 柱の上の端が隠れないよう、上に空きがあれば上、なければ下に出す
             const above = py - tip.offsetHeight - 12;
