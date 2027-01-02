@@ -599,8 +599,33 @@ input:focus-visible {
     border-radius: 14px;
 }
 
+/* 収入の枠は青、支出系の枠は赤 */
+#incomes {
+    border-color: var(--blue);
+}
+
+#spend,
+#expenses,
+#regulars {
+    border-color: var(--red);
+}
+
 .detail-rows {
     margin-top: 12px;
+}
+
+/* 収入・支出・特別支出・定期特別支出・その他の枠の間は詰める */
+.group-box+.group-box {
+    margin-top: 10px;
+}
+
+/* 個別資産運用の枠の上下も詰める */
+.field+.detail-box {
+    margin-top: 10px;
+}
+
+.detail-box+.field {
+    margin-top: 8px;
 }
 
 .others-body {
@@ -1210,4 +1235,38 @@ input[type="range"]::-webkit-slider-thumb {
 
 .history-btn[hidden] {
     display: none;
+}
+
+/* 支出: 固定期間の後の額であることを見出しの下に示す */
+.head-spend {
+    display: block;
+    margin-top: -5px;
+    margin-bottom: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.head-spend[hidden] {
+    display: none;
+}
+
+#spend .spend-amount {
+    margin-top: 10px;
+}
+
+#spend.off .field-value,
+#spend.off .spend-amount {
+    opacity: 0.4;
+}
+
+.field-value select {
+    padding: 4px 6px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
 }

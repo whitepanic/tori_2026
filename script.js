@@ -45,10 +45,13 @@ const init = () => {
         // 不動産の年間の値下がり率(%)と負債の毎月の減少額(万円)。計算開始年がオンのとき、純資産の表示にだけ使う
         realtyDown: { min: 0, max: 9, init: 2 },
         debtDown: { min: 0, max: 99, init: 10 },
-        loan: { min: 1, max: 99, init: 15 } // 万円/月
+        loan: { min: 1, max: 99, init: 15 }, // 万円/月
+        // 支出: 指定の年齢 (その年の12月) まで毎月の額を固定し、その後は計算した取り崩し額に戻す。年齢の下限は今の年齢
+        spend: { min: 30, max: 60, init: 50 }, // 万円/月 (今の価値)
+        spendAge: { min: 0, max: 60, init: 48 }
     };
     const FIELDS = Object.keys(LIMITS);
-    const COMMON_FIELDS = ['period', 'final', 'pension', 'nisa', 'principal', 'realty', 'debt', 'realtyDown', 'debtDown', 'loan', 'inflation'];
+    const COMMON_FIELDS = ['period', 'final', 'pension', 'nisa', 'principal', 'realty', 'debt', 'realtyDown', 'debtDown', 'loan', 'inflation', 'spend', 'spendAge'];
     // 住宅ローンの最終返済月
     const LOAN_END = { year: 2052, month: 2 };
     // 二人以上世帯の貯蓄現在高の平均(万円)。総務省 家計調査(貯蓄・負債編)2025年平均を基に、
@@ -104,7 +107,7 @@ const init = () => {
     const LOAN_COLOR = '#8d5524';
     const EXPENSE_LISTS = {
         expenses: { label: '特別支出', hasAge: true, maxAmount: 9999, defaults: [{ age: 48, name: '車', amount: 800 }] },
-        regulars: { label: '年定期支出', hasAge: false, maxAmount: 999, defaults: [{ name: '里帰り等', amount: 60 }, { name: '旅行等', amount: 120 }] }
+        regulars: { label: '定期特別支出', hasAge: false, maxAmount: 999, defaults: [{ name: '車維持費', amount: 60 }] }
     };
     const EXPENSE_KEYS = Object.keys(EXPENSE_LISTS);
     const AGE_MAX = 99;
@@ -143,7 +146,7 @@ const init = () => {
         const num = parseFloat(value);
         if (!Number.isFinite(num)) return fallback;
         let rounded = num;
-        if (['loan', 'principal', 'realty', 'debt', 'debtDown', 'realtyDown'].includes(key)) rounded = Math.round(num);
+        if (['loan', 'principal', 'realty', 'debt', 'debtDown', 'realtyDown', 'spend', 'spendAge'].includes(key)) rounded = Math.round(num);
         if (key === 'final') rounded = Math.round(num * 10) / 10;
         if (key === 'period') rounded = Math.trunc(num);
         if (key === 'asset') rounded = Math.round(num * 10 ** ASSET_DECIMALS) / 10 ** ASSET_DECIMALS;
@@ -244,6 +247,8 @@ const init = () => {
                 .map((expense) => normalizeExpense(key, expense, common));
         });
         normalizeIncomes(common);
+        LIMITS.spendAge.min = getAge(common.birthdate);
+        common.spendAge = clamp(common.spendAge ?? LIMITS.spendAge.init, LIMITS.spendAge.min, LIMITS.spendAge.max);
         patterns.forEach((pattern) => {
             normalizeStart(pattern, common);
             normalizeDetail(pattern);
@@ -267,7 +272,8 @@ const init = () => {
             regulars: savedCommon.regulars,
             expensesOn: savedCommon.expensesOn !== false,
             regularsOn: savedCommon.regularsOn === true,
-            loanOn: savedCommon.loanOn !== false
+            loanOn: savedCommon.loanOn !== false,
+            spendOn: savedCommon.spendOn === true
         };
         // 最終残高は、万円(v3)や千万円で保存された旧データを億円に直す
         const savedFinal = savedCommon.final >= 1000 ? savedCommon.final / 10000 : savedCommon.final > LIMITS.final.max ? savedCommon.final / 10 : savedCommon.final;
@@ -286,7 +292,7 @@ const init = () => {
             });
             return pattern;
         });
-        return normalizeState({ active, common, patterns, start45: saved?.start45 === true });
+        return normalizeState({ active, common, patterns, start45: saved?.start45 === true, spend48: saved?.spend48 === true });
     };
 
     const state = loadState();
@@ -295,6 +301,18 @@ const init = () => {
         state.patterns.forEach((pattern) => { pattern.start = { on: true, age: 45 }; });
         normalizeState(state);
         state.start45 = true;
+        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    }
+    // 支出を一度だけ「48歳まで毎月50万円」でオンにする (後から設定で変えられる)
+    if (!state.spend48) {
+        Object.assign(state.common, { spendOn: true, spend: 50, spendAge: 48 });
+        normalizeState(state);
+        state.spend48 = true;
+        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    }
+    // 保存済みの定期特別支出が以前の初期値のままなら、新しい初期値に置き換える
+    if (JSON.stringify(state.common.regulars.map(({ name, amount }) => [name, amount])) === '[["里帰り等",60],["旅行等",120]]') {
+        state.common.regulars = EXPENSE_LISTS.regulars.defaults.map((item) => ({ ...item }));
         try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
     }
     const { common } = state;
@@ -389,9 +407,11 @@ const init = () => {
             const income = plan.incomes.reduce((sum, item) => sum + (isActive(item, month) ? item.amount * (item.indexed ? priceLevel : 1) : 0), 0);
             // ローンの返済額は物価が上がっても変わらない
             const payment = month < plan.loan.months ? plan.loan.amount : 0;
-            const shortage = living * priceLevel + payment - income;
+            // 支出を固定する期間は、その額 (定期特別支出の月割りを含む) を使う
+            const spending = (plan.spend && month < plan.spend.months ? plan.spend.living : living) * priceLevel;
+            const shortage = spending + payment - income;
             flow.income += income;
-            flow.spending += living * priceLevel + payment;
+            flow.spending += spending + payment;
             buckets.forEach((bucket) => {
                 flow.returns += bucket.man * bucket.r;
                 bucket.man *= 1 + bucket.r;
@@ -536,7 +556,7 @@ const init = () => {
 
         const startLine = startMonth === null ? '' : `\n・開始: ${baseAge}歳 (${formatStartMonth(startMonth)}から)。資産と生活費はこの時点の金額`;
         const regularLines = regulars
-            .map(({ name, amount }) => `\n・年定期支出: ${name.trim() || '年定期支出'} ${amount.toLocaleString()}万円/年`).join('');
+            .map(({ name, amount }) => `\n・定期特別支出: ${name.trim() || '定期特別支出'} ${amount.toLocaleString()}万円/年`).join('');
 
         const { loan } = plan;
         const loanLine = loan.months ? `\n・住宅ローン: ${loan.amount}万円/月 (${LOAN_END.year}年${LOAN_END.month}月まで、${loan.months}ヶ月。物価が上がっても同じ額)` : '';
@@ -550,8 +570,8 @@ const init = () => {
 ・目標期間: ${periodMonths}ヶ月 (${baseAge}歳 → ${targetAge}歳)${startLine}
 ・最終残高: ${finalAmount.toLocaleString()}万円
 ・年利: ${rate}% (月利: ${(getMonthlyRate(rate) * 100).toFixed(3)}%)${detail.on ? ' = 開始時点の内訳の割合×年利の合計。内訳ごとに自分の年利で増え、1年ごとに最初の割合へリバランスする' : ''}${detailLines}
-・物価上昇率: ${inflation}% (生活費・年定期支出・年金が毎年上がる)
-・年金収入: ${pensionAmt}万円/月 (${startMonth === null ? '今' : '開始時点'}の価値。受給開始時の額は${(pensionAmt * getPriceLevel(inflation, pension.from)).toFixed(1)}万円、受給 ${pension.to - pension.from}ヶ月)${incomeLines}${expenseLines}${regularLines}${loanLine}
+・物価上昇率: ${inflation}% (生活費・定期特別支出・年金が毎年上がる)
+・年金収入: ${pensionAmt}万円/月 (${startMonth === null ? '今' : '開始時点'}の価値。受給開始時の額は${(pensionAmt * getPriceLevel(inflation, pension.from)).toFixed(1)}万円、受給 ${pension.to - pension.from}ヶ月)${incomeLines}${expenseLines}${regularLines}${loanLine}${plan.spend ? `\n・支出の固定: ${plan.spend.age}歳まで (${plan.spend.months}ヶ月) は毎月${plan.spend.amount}万円 (今の価値、定期特別支出は別)。結果はその後の額` : ''}
 ・年金と🐷🐼の収入は手取り額として扱い、税金を引かない
 
 [ 税率 ]
@@ -562,12 +582,12 @@ const init = () => {
 ・元本は取り崩すたびに売った割合だけ減り、余った収入は元本に足すので、利益の割合は毎月変わる${detail.on ? '\n・取り崩しと余った収入は内訳の残高の割合で按分する。年の途中は年利の高い内訳が増えるので課税対象の割合も毎月変わり、1年ごとのリバランスで最初の割合に戻る (リバランスで売る分の税金は計算しない)' : ''}
 
 [ 計算方法 ]
-・毎月の取り崩し額 = (生活費 + 年定期支出の月割り + 返済中の住宅ローン - 年金と🐷🐼の収入) ÷ (1 - その月の実質税率)
+・毎月の取り崩し額 = (生活費 + 定期特別支出の月割り + 返済中の住宅ローン - 年金と🐷🐼の収入) ÷ (1 - その月の実質税率)
 ・収入が支出を上回る月は、差額を資産に加える
 ・${targetAge}歳の残高が最終残高になる生活費を逆算
 
 [ 結果 (${startMonth === null ? '今' : '開始時点'}の価値) ]
-・毎月使える合計: ${living.toFixed(2)}万円 - 年定期支出の月割り: ${(living - net).toFixed(2)}万円
+・毎月使える合計: ${living.toFixed(2)}万円 - 定期特別支出の月割り: ${(living - net).toFixed(2)}万円
 ・税引後 生活費: ${formatMan(net)}
 ・税引前 (開始時点の実質税率で、収入がない月に生活費として取り崩す額): ${formatMan(gross)}
 ・${targetAge}歳時点で実際に使う額: ${formatMan(net * getPriceLevel(inflation, periodMonths - 1))}`;
@@ -1115,6 +1135,7 @@ const init = () => {
         const regulars = common.regularsOn ? common.regulars.filter(({ amount }) => amount !== null) : [];
         const regularTotal = regulars.reduce((sum, { amount }) => sum + amount, 0);
         const loanEnd = getMonthsUntilLoanEnd(startMonth, periodMonths);
+        const spendMonths = common.spendOn ? getMonthsUntil(common.spendAge, startMonth, periodMonths) : 0;
         const taxableRatio = getTaxableRatio(p, allocation);
         const plan = {
             loan: { amount: common.loan, months: common.loanOn ? loanEnd : 0 },
@@ -1129,7 +1150,8 @@ const init = () => {
             // 表示の税引前の額は、開始時点の利益の割合で求める
             taxRate: taxableRatio * TAX_RATE * getGainRatio(totalAssetMan * taxableRatio, common.principal),
             incomes: [...incomes, { name: '年金', from: monthsPre60, to: periodMonths, amount: common.pension, indexed: true }],
-            expenses
+            expenses,
+            spend: spendMonths > 0 ? { months: spendMonths, amount: common.spend, age: common.spendAge, living: common.spend + regularTotal / 12 } : null
         };
 
         // 詳細ONの年利は表示用の加重平均。計算は内訳ごとの年利で行う
@@ -1160,6 +1182,12 @@ const init = () => {
         $('head-inflation').textContent = formatRate(common.inflation);
         $('head-net').textContent = `毎月${formatMan(selected.net)}`;
         $('head-gross').textContent = `(${formatMan(selected.gross)})`;
+        // 支出を固定しているときは、上の額が固定期間の後の額であることを示す
+        $('head-spend').hidden = !plan.spend;
+        if (plan.spend) $('head-spend').textContent = `※${plan.spend.age + 1}歳から（${plan.spend.age}歳までは支出${plan.spend.amount}万円）`;
+        $('spend-on').checked = common.spendOn;
+        $('spend').classList.toggle('off', !common.spendOn);
+        ['spend-input', 'spend-slider', 'spendAge-input'].forEach((id) => { $(id).disabled = !common.spendOn; });
         // 資産が1年で生む額。日給は月の額を勤務20日で、時給は20日×8時間で割る (10円単位)
         const yearMan = totalAssetMan * selected.rate / 100;
         const dayMan = yearMan / 12 / 20;
@@ -1250,6 +1278,9 @@ const init = () => {
         render();
     };
 
+    // 支出の年齢は、今の年齢から60歳までを選ぶ
+    $('spendAge-input').innerHTML = Array.from({ length: LIMITS.spendAge.max - LIMITS.spendAge.min + 1 }, (_, i) => LIMITS.spendAge.min + i)
+        .map((age) => `<option value="${age}">${age}</option>`).join('');
     $('asset-input').maxLength = ASSET_DECIMALS + 2;
     $('asset-slider').step = String(10 ** -ASSET_DECIMALS);
 
@@ -1416,6 +1447,7 @@ const init = () => {
 
     $('regulars-on').addEventListener('change', (e) => update('regularsOn', e.target.checked));
     $('loan-on').addEventListener('change', (e) => update('loanOn', e.target.checked));
+    $('spend-on').addEventListener('change', (e) => update('spendOn', e.target.checked));
 
     $('birthdate-input').addEventListener('change', (e) => {
         if (!isValidBirthdate(e.target.value)) return;
