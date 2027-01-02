@@ -583,15 +583,24 @@ const init = () => {
         return ages;
     };
 
-    // 各年末の実績 (CSVを読み込んだときだけ)。横の位置はその日の満年齢 (予測と同じ整数の年齢)
+    // 各年末の実績。横の位置はその日の満年齢 (予測と同じ整数の年齢)
     const HISTORY_COLOR = '#bf4a05';
     // 実績はこの年齢以降だけを出し、グラフの横軸もここから始める
     const HISTORY_FROM_AGE = 43;
     // 最初の点の詳細に並べる前の年の実績は、この年齢まで
     const HISTORY_DETAIL_FROM_AGE = 38;
 
-    // 過去の実績は、資産推移の月次CSV (Shift_JIS) を読み込み、各年末の合計だけをこの端末に保存する。
-    // この機能を外すときは、このまとまりと index.html の history-field を消す
+    // 過去の実績 (各年末の合計、円)。確定した値なので固定で持つ
+    const FIXED_HISTORY = [
+        ['2020-12-31', 13587466],
+        ['2021-12-31', 21118179],
+        ['2022-12-31', 26011293],
+        ['2023-12-31', 47587150],
+        ['2024-12-31', 73381613],
+        ['2025-12-31', 100049801],
+        ['2026-12-31', 119978413]
+    ];
+    // 資産推移の月次CSV (Shift_JIS) を読み込んだ端末では、その各年末の合計を固定の値より優先する (この端末にだけ保存)
     const HISTORY_KEY = 'sim_history';
     const loadHistoryRows = () => {
         try {
@@ -601,7 +610,8 @@ const init = () => {
             return [];
         }
     };
-    let historyRows = loadHistoryRows();
+    const savedHistory = () => loadHistoryRows().length > 0;
+    let historyRows = savedHistory() ? loadHistoryRows() : FIXED_HISTORY;
     const splitCsvLine = (line) => {
         const cells = [];
         let cell = '';
@@ -634,8 +644,9 @@ const init = () => {
     };
     const renderHistoryStatus = () => {
         const years = historyRows.map(([d]) => d.slice(0, 4));
-        $('history-status').textContent = years.length ? `${years[0]}〜${years.at(-1)}年末` : '未読込';
-        $('history-clear').hidden = !years.length;
+        $('history-status').textContent = years.length ? `${years[0]}〜${years.at(-1)}年末${savedHistory() ? '' : ' (固定)'}` : 'なし';
+        // 消すと固定の値に戻る
+        $('history-clear').hidden = !savedHistory();
     };
     const setupHistory = (onChange) => {
         renderHistoryStatus();
@@ -656,8 +667,8 @@ const init = () => {
             onChange();
         });
         $('history-clear').addEventListener('click', () => {
-            historyRows = [];
             localStorage.removeItem(HISTORY_KEY);
+            historyRows = FIXED_HISTORY;
             renderHistoryStatus();
             onChange();
         });
