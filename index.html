@@ -4,9 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>資産運用シミュレーション v5</title>
+    <title>資産運用シミュレーション v6</title>
     <!-- 端末に古いCSSが残らないよう、style.cssの変更時はvも更新する -->
-    <link rel="stylesheet" href="style.css?v=20270101-1">
+    <link rel="stylesheet" href="style.css?v=20270102-1">
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@8.10.1"></script>
 </head>
 
@@ -69,10 +69,10 @@
                 <div class="field field-inline" id="yield-field">
                     <label for="yield-input"><svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5L5 19"/><path d="M5 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M15 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/></svg>年利</label>
                     <div class="field-value">
-                        <input type="text" inputmode="numeric" id="yield-input" maxlength="1" value="5">
+                        <input type="text" inputmode="numeric" id="yield-input" maxlength="2" value="7">
                         <span>%</span>
                     </div>
-                    <input type="range" id="yield-slider" aria-label="年利" min="3" max="9" step="1" value="5">
+                    <input type="range" id="yield-slider" aria-label="年利" min="5" max="20" step="1" value="7">
                 </div>
                 <div class="field detail-box">
                     <div class="detail-switch">
@@ -123,7 +123,7 @@
                     <div class="field-head">
                         <label class="fire-toggle"><input type="checkbox" id="start-on"><svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M16 3v4M8 3v4M4 11h16"/></svg>計算開始年</label>
                         <span class="fire-range" id="start-range"></span>
-                        <label class="field-value">年齢<input type="text" inputmode="numeric" id="start-age" maxlength="2" value="50">歳</label>
+                        <label class="field-value">年齢<input type="text" inputmode="numeric" id="start-age" maxlength="2" value="45">歳</label>
                     </div>
                 </fieldset>
                 <p class="common-divider"><span>(以下より共通設定)</span></p>
@@ -259,6 +259,16 @@
                             <div class="field-value">
                                 <input type="text" inputmode="numeric" id="debt-input" maxlength="4" value="2900">
                                 <span>万円</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="field" id="history-field">
+                        <div class="field-head">
+                            <label for="history-file"><svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16"/><path d="M4 15l4 -6l4 2l4 -5l4 4"/></svg>過去の実績</label>
+                            <div class="field-value">
+                                <span id="history-status">未読込</span>
+                                <label class="history-btn">CSV<input type="file" id="history-file" accept=".csv,text/csv" hidden></label>
+                                <button type="button" class="history-btn" id="history-clear" hidden>消す</button>
                             </div>
                         </div>
                     </div>

@@ -389,6 +389,10 @@ input:focus-visible {
     font-size: 11px;
 }
 
+.chart-tip .year-flow.year-past {
+    font-size: inherit;
+}
+
 .chart-tip .year-flow {
     margin-top: 4px;
     padding-top: 4px;
@@ -1190,4 +1194,20 @@ input[type="range"]::-webkit-slider-thumb {
     .panel.open {
         animation: none;
     }
+}
+
+/* 過去の実績のCSV読み込み */
+.history-btn {
+    padding: 4px 10px;
+    border: 1px solid var(--btn-line);
+    border-radius: 8px;
+    background: var(--btn-bg);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--blue);
+    cursor: pointer;
+}
+
+.history-btn[hidden] {
+    display: none;
 }
